@@ -33,6 +33,9 @@ The action form takes a slot from 0 to 65535, and each action refuses a slot out
 is sent to the lock, the master code's slot included when it is outside the range. What each rule needs is under
 [Requirements](#requirements).
 
+With [Yale Access Bluetooth Activity](https://github.com/michaelp1742/yalexs_ble_activity) installed, its events for a
+slot whose PIN this integration keeps hold the name stored with that PIN, and no name when the set gave none.
+
 ### Set lock credential
 
 `yalexs_ble_keypad.set_lock_credential` writes a PIN to a slot.
