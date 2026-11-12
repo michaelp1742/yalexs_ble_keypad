@@ -44,8 +44,21 @@ MASTER_CODE_SLOT = 0xFFEE
 DEFAULT_PIN_LENGTH = 5
 
 CONF_STATUS_RESULT = "status_result"
+CONF_WRITE_SEQUENCE = "write_sequence"
 
-DEFAULT_OPTIONS: Final[dict[str, Any]] = {CONF_STATUS_RESULT: True}
+
+class WriteSequence(StrEnum):
+    """The frames the set action sends after its checks."""
+
+    LIBRARY = "library"
+    APPS = "apps"
+    NO_CLEAR = "no_clear"
+
+
+DEFAULT_OPTIONS: Final[dict[str, Any]] = {
+    CONF_STATUS_RESULT: True,
+    CONF_WRITE_SEQUENCE: WriteSequence.LIBRARY,
+}
 
 EVENT_PIN_SET = "pin_set"
 EVENT_PIN_CLEARED = "pin_cleared"

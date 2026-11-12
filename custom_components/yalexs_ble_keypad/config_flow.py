@@ -16,10 +16,17 @@ from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
 )
 
 from . import async_loaded_owners
-from .const import CONF_STATUS_RESULT, DEFAULT_OPTIONS, DOMAIN
+from .const import (
+    CONF_STATUS_RESULT,
+    CONF_WRITE_SEQUENCE,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+    WriteSequence,
+)
 from .models import entry_options
 
 
@@ -98,6 +105,15 @@ class OptionsFlowHandler(OptionsFlowWithReload):
                     probatio.Required(
                         CONF_STATUS_RESULT, default=options[CONF_STATUS_RESULT]
                     ): bool,
+                    probatio.Required(
+                        CONF_WRITE_SEQUENCE, default=options[CONF_WRITE_SEQUENCE]
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(WriteSequence),
+                            mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=CONF_WRITE_SEQUENCE,
+                        )
+                    ),
                 }
             ),
         )

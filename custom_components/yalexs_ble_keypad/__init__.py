@@ -1,6 +1,7 @@
 """The Yale Access Bluetooth Keypad integration."""
 
 import inspect
+import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.const import CONF_ADDRESS, Platform
@@ -9,13 +10,15 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, OWNER_DOMAIN
-from .models import YaleXSBLEKeypadConfigEntry, YaleXSBLEKeypadData
+from .const import CONF_WRITE_SEQUENCE, DOMAIN, OWNER_DOMAIN, WriteSequence
+from .models import YaleXSBLEKeypadConfigEntry, YaleXSBLEKeypadData, entry_options
 from .services import async_setup_services
 from .store import PinStore, async_remove_pin_store
 
 if TYPE_CHECKING:
     from homeassistant.components.yalexs_ble import YALEXSBLEConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -47,15 +50,26 @@ async def async_setup_entry(
             translation_domain=DOMAIN, translation_key="owner_not_loaded"
         )
     lock = owner.runtime_data.lock
+    clear_keycode_takes_pin = "pin" in inspect.signature(lock.clear_keycode).parameters
+    write_sequence = WriteSequence(entry_options(entry)[CONF_WRITE_SEQUENCE])
+    if write_sequence is not WriteSequence.LIBRARY and not clear_keycode_takes_pin:
+        _LOGGER.warning(
+            "%s: The %s option %s needs a PushLock.clear_keycode with a pin"
+            " parameter, which this yalexs-ble does not have; the entry runs as %s",
+            owner.title,
+            CONF_WRITE_SEQUENCE,
+            write_sequence,
+            WriteSequence.LIBRARY,
+        )
+        write_sequence = WriteSequence.LIBRARY
     pins = PinStore(hass, entry)
     await pins.async_load()
     entry.runtime_data = YaleXSBLEKeypadData(
         title=owner.title,
         address=address,
         lock=lock,
-        clear_keycode_takes_pin=(
-            "pin" in inspect.signature(lock.clear_keycode).parameters
-        ),
+        clear_keycode_takes_pin=clear_keycode_takes_pin,
+        write_sequence=write_sequence,
         pins=pins,
     )
 

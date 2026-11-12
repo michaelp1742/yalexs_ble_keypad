@@ -41,6 +41,7 @@ from .const import (
     MAX_SLOT,
     OWNER_DOMAIN,
     PIN_PATTERN,
+    WriteSequence,
     YaleXSBLEKeypadService,
     YaleXSBLEKeypadServiceArgument,
 )
@@ -49,10 +50,10 @@ from .store import StoredPin
 
 _LOGGER = logging.getLogger(__name__)
 
-# The steps of a set that follow its Clear, so a refusal at one leaves the slot empty.
-_SET_STEPS_AFTER_CLEAR = frozenset(
-    {"set_keycode", "set_keycode_access", "commit_keycode"}
-)
+# The KeycodeError.command values of the Set, Access, and Commit steps. After a refusal at
+# one, the slot is taken as empty when a Clear succeeded before it and as unchanged when
+# none did.
+_SET_STEPS = frozenset({"set_keycode", "set_keycode_access", "commit_keycode"})
 
 _REFUSAL_KEYS: dict[OperationError | int, str] = {
     OperationError.KEYCODE_EXISTING_KEY: "pin_already_in_use",
@@ -72,26 +73,36 @@ def _slot() -> probatio.All:
     return probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=MAX_SLOT))
 
 
-def _keycode_slot_unchanged(err: BaseException | None) -> bool:
-    """Return if a failed set left the slot as it was.
+def _keycode_slot_unchanged(
+    err: BaseException | None, *, set_steps_follow_clear: bool = True
+) -> bool:
+    """Return if a failed keycode command left the slot as it was.
 
-    That is when only the clear step failed, or the lock was not running so
-    nothing was sent.
+    That is the case for the RuntimeError the library raises when the PushLock
+    is not running, and for a refusal by the lock, except one at the Set,
+    Access, or Commit step when set_steps_follow_clear says that a Clear
+    succeeded before that step.
     """
     return isinstance(err, RuntimeError) or (
-        isinstance(err, KeycodeError) and err.command == "clear_keycode"
+        isinstance(err, KeycodeError)
+        and not (set_steps_follow_clear and err.command in _SET_STEPS)
     )
 
 
 @contextmanager
-def _translate_keycode_errors() -> Generator[None]:
-    """Translate library errors from keycode operations."""
+def _translate_keycode_errors(
+    *, set_steps_follow_clear: bool = True
+) -> Generator[None]:
+    """Translate library errors from keycode operations.
+
+    set_steps_follow_clear says whether a Clear succeeded before the Set step.
+    When it is false, a refusal at the Set, Access, or Commit step whose error
+    is in _REFUSAL_KEYS raises its key with _slot_unchanged appended.
+    """
     try:
         yield
     except KeycodeError as err:
-        if err.command in _SET_STEPS_AFTER_CLEAR and (
-            key := _REFUSAL_KEYS.get(err.error)
-        ):
+        if err.command in _SET_STEPS and (key := _REFUSAL_KEYS.get(err.error)):
             error_type = (
                 ServiceValidationError
                 if key == "pin_already_in_use"
@@ -99,7 +110,9 @@ def _translate_keycode_errors() -> Generator[None]:
             )
             raise error_type(
                 translation_domain=DOMAIN,
-                translation_key=key,
+                translation_key=(
+                    key if set_steps_follow_clear else f"{key}_slot_unchanged"
+                ),
                 translation_placeholders={"step": err.command},
             ) from err
         raise HomeAssistantError(
@@ -264,6 +277,32 @@ def _async_record_programming(
         event.async_record(context, event_type, slot, name, pin)
 
 
+async def _async_clear_before_set(
+    entry: YaleXSBLEKeypadConfigEntry, slot: int, pin: str
+) -> bool:
+    """Send the Clear the entry's write sequence puts before set_keycode, and return if the lock answered it with success."""
+    lock = entry.runtime_data.lock
+    match entry.runtime_data.write_sequence:
+        case WriteSequence.LIBRARY if entry.runtime_data.clear_keycode_takes_pin:
+            with _translate_keycode_errors():
+                await lock.clear_keycode(slot)
+            return True
+        case WriteSequence.APPS:
+            with _translate_keycode_errors():
+                try:
+                    await lock.clear_keycode(slot, pin)
+                except KeycodeError as err:
+                    _LOGGER.debug(
+                        "%s: Clear before the set at slot %s refused: %s",
+                        entry.runtime_data.title,
+                        slot,
+                        err,
+                    )
+                    return False
+            return True
+    return False
+
+
 async def _async_set_credential(
     hass: HomeAssistant,
     entry: YaleXSBLEKeypadConfigEntry,
@@ -314,20 +353,22 @@ async def _async_set_credential(
             translation_key="slot_holds_other_pin",
             translation_placeholders={"slot": str(slot)},
         )
+    # A library whose clear_keycode takes no PIN has a set_keycode that sends
+    # its own Clear before the Set step.
+    set_keycode_clears = not entry.runtime_data.clear_keycode_takes_pin
     slot_cleared = False
     try:
-        # A library whose clear_keycode takes a PIN has a set_keycode that sends
-        # no Clear.
-        if entry.runtime_data.clear_keycode_takes_pin:
-            with _translate_keycode_errors():
-                await entry.runtime_data.lock.clear_keycode(slot)
-            slot_cleared = True
-        with _translate_keycode_errors():
+        slot_cleared = await _async_clear_before_set(entry, slot, pin)
+        with _translate_keycode_errors(
+            set_steps_follow_clear=slot_cleared or set_keycode_clears
+        ):
             await entry.runtime_data.lock.set_keycode(slot, pin)
     except HomeAssistantError as err:
         # A Clear the lock answered with success leaves the slot empty, so the
         # record is dropped whatever failed after it.
-        if slot_cleared or not _keycode_slot_unchanged(err.__cause__):
+        if slot_cleared or not _keycode_slot_unchanged(
+            err.__cause__, set_steps_follow_clear=set_keycode_clears
+        ):
             await pins.async_remove(slot)
         raise
     except asyncio.CancelledError:
@@ -355,9 +396,13 @@ async def _async_clear_credential(
     _check_not_master_code_slot(slot, parameters)
     pins = entry.runtime_data.pins
     stored = pins.get(slot)
+    known_pin = stored.pin if stored else _cloud_pin_at(slot, parameters.cloud_pins)
     try:
         with _translate_keycode_errors():
-            await entry.runtime_data.lock.clear_keycode(slot)
+            if entry.runtime_data.write_sequence is WriteSequence.LIBRARY:
+                await entry.runtime_data.lock.clear_keycode(slot)
+            else:
+                await entry.runtime_data.lock.clear_keycode(slot, known_pin)
     except HomeAssistantError as err:
         if not _keycode_slot_unchanged(err.__cause__):
             await pins.async_remove(slot)
@@ -373,7 +418,7 @@ async def _async_clear_credential(
         EVENT_PIN_CLEARED,
         slot,
         stored.name if stored else None,
-        stored.pin if stored else _cloud_pin_at(slot, parameters.cloud_pins),
+        known_pin,
     )
 
 

@@ -7,7 +7,7 @@ from yalexs_ble import PushLock
 
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DEFAULT_OPTIONS
+from .const import DEFAULT_OPTIONS, WriteSequence
 from .store import PinStore
 
 if TYPE_CHECKING:
@@ -16,12 +16,13 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class YaleXSBLEKeypadData:
-    """The runtime data of an entry: its title, its address, core's PushLock for the lock and whether its clear_keycode takes a PIN, its PIN store, and its programming event while that is added."""
+    """The runtime data of an entry: its title, its address, core's PushLock for the lock and whether its clear_keycode takes a PIN, the write sequence the entry runs, its PIN store, and its programming event while that is added."""
 
     title: str
     address: str
     lock: PushLock
     clear_keycode_takes_pin: bool
+    write_sequence: WriteSequence
     pins: PinStore
     programming_event: YaleXSBLEKeypadProgrammingEvent | None = None
 

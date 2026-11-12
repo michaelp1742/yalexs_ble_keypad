@@ -49,11 +49,20 @@
     "keycode_no_space": {
       "message": "The lock answered KEYCODE_NOSPACE (0x07) to the {step} step. The slot was cleared before that step and is now empty."
     },
+    "keycode_no_space_slot_unchanged": {
+      "message": "The lock answered KEYCODE_NOSPACE (0x07) to the {step} step. No Clear succeeded before that step, and the slot holds what it held."
+    },
     "keycode_slot_in_use": {
       "message": "The lock answered KEYCODE_SLOT_IN_USE (0x45) to the {step} step. The slot was cleared before that step and is now empty."
     },
+    "keycode_slot_in_use_slot_unchanged": {
+      "message": "The lock answered KEYCODE_SLOT_IN_USE (0x45) to the {step} step. No Clear succeeded before that step, and the slot holds what it held."
+    },
     "keycode_timeout": {
       "message": "The lock answered KEYCODE_TIMEOUT (0x08) to the {step} step. The slot was cleared before that step and is now empty."
+    },
+    "keycode_timeout_slot_unchanged": {
+      "message": "The lock answered KEYCODE_TIMEOUT (0x08) to the {step} step. No Clear succeeded before that step, and the slot holds what it held."
     },
     "lock_not_configured": {
       "message": "The lock of {entity_id} has no Yale Access Bluetooth Keypad entry."
@@ -76,6 +85,9 @@
     "pin_already_in_use": {
       "message": "This code already exists on the lock, which answered KEYCODE_EXISTING_KEY (0x06) to the {step} step. The slot was cleared before that step and is now empty."
     },
+    "pin_already_in_use_slot_unchanged": {
+      "message": "This code already exists on the lock, which answered KEYCODE_EXISTING_KEY (0x06) to the {step} step. No Clear succeeded before that step, and the slot holds what it held."
+    },
     "pin_in_use": {
       "message": "This PIN is already assigned to slot {slot}. Nothing was sent to the lock."
     },
@@ -93,11 +105,22 @@
     "step": {
       "init": {
         "data": {
-          "status_result": "Status answer"
+          "status_result": "Status answer",
+          "write_sequence": "Write sequence"
         },
         "data_description": {
-          "status_result": "Adds result and pin to the status action's answer. result is pin, empty, the name of the lock's refusal, malformed, or timeout, and none of these raises an error. pin is the PIN the lock returned, or null when the slot is empty or the read failed. credential_exists is null unless the result is pin or empty."
+          "status_result": "Adds result and pin to the status action's answer. result is pin, empty, the name of the lock's refusal, malformed, or timeout, and none of these raises an error. pin is the PIN the lock returned, or null when the slot is empty or the read failed. credential_exists is null unless the result is pin or empty.",
+          "write_sequence": "The frames the set action sends after its checks and its read of the slot. Library sends a Clear with seven 0xFF, then Set, Access, and Commit. Apps sends a Clear with the PIN being set, goes on when the lock refuses that Clear, then sends Set, Access, and Commit, as the Yale Home and August Home apps do. No Clear sends Set, Access, and Commit with no Clear. Under Apps and No Clear the clear action sends the slot's PIN in its Clear, the one this integration set there or the one in the lock's cloud record, and seven 0xFF when it knows neither. Apps and No Clear need a yalexs-ble whose clear_keycode takes a PIN; with any other, the entry runs as Library and logs a warning at setup."
         }
+      }
+    }
+  },
+  "selector": {
+    "write_sequence": {
+      "options": {
+        "apps": "Apps",
+        "library": "Library",
+        "no_clear": "No Clear"
       }
     }
   },

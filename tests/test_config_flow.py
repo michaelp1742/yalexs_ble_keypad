@@ -39,7 +39,7 @@ async def test_user_flow_adds_each_loaded_lock_once(hass: HomeAssistant) -> None
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == TITLE
     assert result["data"] == {CONF_ADDRESS: ADDRESS}
-    assert result["options"] == {"status_result": True}
+    assert result["options"] == {"status_result": True, "write_sequence": "library"}
     assert result["result"].unique_id == ADDRESS
 
     result = await hass.config_entries.flow.async_init(
@@ -74,15 +74,18 @@ V0_1_0_OPTIONS = {
 async def test_options_flow_offers_the_stored_values_and_reloads(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
-    """The options form offers each option at the value an existing entry stored, and a submit stores the options and reloads the entry."""
+    """The options form offers each option at the value an existing entry stored, or at its default when the entry stored none, and a submit stores the options and reloads the entry."""
     hass.config_entries.async_update_entry(config_entry, options=V0_1_0_OPTIONS)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     runtime_data = config_entry.runtime_data
-    switches = {"status_result": True}
+    switches = {"status_result": True, "write_sequence": "no_clear"}
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
-    assert result["data_schema"]({}) == {"status_result": False}
+    assert result["data_schema"]({}) == {
+        "status_result": False,
+        "write_sequence": "library",
+    }
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], switches
@@ -92,3 +95,6 @@ async def test_options_flow_offers_the_stored_values_and_reloads(
     assert config_entry.options == switches
     assert config_entry.state is ConfigEntryState.LOADED
     assert config_entry.runtime_data is not runtime_data
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["data_schema"]({}) == switches
