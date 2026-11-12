@@ -16,11 +16,12 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class YaleXSBLEKeypadData:
-    """The runtime data of an entry: its title, its address, core's PushLock for the lock, its PIN store, and its programming event while that is added."""
+    """The runtime data of an entry: its title, its address, core's PushLock for the lock and whether its clear_keycode takes a PIN, its PIN store, and its programming event while that is added."""
 
     title: str
     address: str
     lock: PushLock
+    clear_keycode_takes_pin: bool
     pins: PinStore
     programming_event: YaleXSBLEKeypadProgrammingEvent | None = None
 

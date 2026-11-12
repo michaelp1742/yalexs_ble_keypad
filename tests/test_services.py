@@ -1,10 +1,11 @@
 """Test the Yale Access Bluetooth lock credential services."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 import logging
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, create_autospec, patch
 
 from bleak.exc import BleakDBusError, BleakError
 from bleak_retry_connector import BleakNotFoundError, BleakOutOfConnectionSlotsError
@@ -57,22 +58,36 @@ FRONT_DOOR_CAPABILITIES = {
 }
 
 
+async def _clear_keycode_without_pin_parameter(slot: int) -> None:
+    """Stand in for a clear_keycode that has no pin parameter, with which a set calls set_keycode alone."""
+
+
+async def _clear_keycode_with_pin_parameter(slot: int, pin: str | None = None) -> None:
+    """Stand in for a clear_keycode that has a pin parameter, with which a set calls clear_keycode before set_keycode."""
+
+
 class MockLock:
     """Holder for the mocked PushLock."""
 
-    def __init__(self) -> None:
-        """Initialize the mock."""
+    def __init__(self, clear_keycode: Callable[..., Awaitable[None]]) -> None:
+        """Initialize the mock, with clear_keycode in the signature given."""
         self.push_lock = MagicMock()
         self.push_lock.address = ADDRESS
         self.push_lock.get_keycode = AsyncMock(return_value=None)
         self.push_lock.set_keycode = AsyncMock()
-        self.push_lock.clear_keycode = AsyncMock()
+        self.push_lock.clear_keycode = create_autospec(clear_keycode)
 
 
 @pytest.fixture
-def mock_lock() -> MockLock:
+def clear_keycode() -> Callable[..., Awaitable[None]]:
+    """Return the function the mocked clear_keycode takes its signature from: the one with no pin parameter, unless a test parametrizes the other."""
+    return _clear_keycode_without_pin_parameter
+
+
+@pytest.fixture
+def mock_lock(clear_keycode: Callable[..., Awaitable[None]]) -> MockLock:
     """Return a mocked lock."""
-    return MockLock()
+    return MockLock(clear_keycode)
 
 
 @pytest.fixture
@@ -151,22 +166,38 @@ def _call(
 
 
 @pytest.mark.usefixtures("entry")
-async def test_set_credential_stores_pin_and_name(
+@pytest.mark.parametrize(
+    ("clear_keycode", "writes"),
+    [
+        pytest.param(
+            _clear_keycode_without_pin_parameter,
+            [call.set_keycode(12, "1234")],
+            id="no_pin_parameter",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            [call.clear_keycode(12), call.set_keycode(12, "1234")],
+            id="pin_parameter",
+        ),
+    ],
+)
+async def test_set_credential_writes_the_slot_and_stores_pin_and_name(
     hass: HomeAssistant,
     mock_lock: MockLock,
     entry: MockConfigEntry,
     hass_storage: dict[str, Any],
+    writes: list[Any],
 ) -> None:
-    """Test setting a PIN with a name stores both for the slot."""
+    """Test a set calls clear_keycode before set_keycode only when clear_keycode has a pin parameter, and stores the PIN and its name for the slot."""
     await _call(
         hass,
         "set_lock_credential",
-        {"credential_data": "1234", "credential_index": 205, "name": "Jesse"},
+        {"credential_data": "1234", "credential_index": 12, "name": "Cleaner"},
     )
 
-    mock_lock.push_lock.set_keycode.assert_awaited_once_with(205, "1234")
+    assert mock_lock.push_lock.mock_calls == [call.get_keycode(12), *writes]
     assert _stored_pins(hass_storage, entry) == {
-        "205": {"pin": "1234", "name": "Jesse"}
+        "12": {"pin": "1234", "name": "Cleaner"}
     }
 
 
@@ -381,20 +412,96 @@ async def test_set_credential_errors(
 
 @pytest.mark.usefixtures("entry")
 @pytest.mark.parametrize(
-    ("error", "expected"),
+    (
+        "clear_keycode",
+        "clear_error",
+        "set_error",
+        "translation_key",
+        "writes",
+        "expected",
+    ),
     [
         pytest.param(
+            _clear_keycode_without_pin_parameter,
+            None,
             KeycodeError("clear_keycode", OperationError.KEYCODE_NOSPACE),
+            "keycode_error",
+            [call.set_keycode(3, "1234")],
             GUEST,
-            id="clear_failed",
+            id="no_pin_parameter_clear_refused",
         ),
         pytest.param(
+            _clear_keycode_without_pin_parameter,
+            None,
             KeycodeError("commit_keycode", OperationError.KEYCODE_NOSPACE),
+            "keycode_no_space",
+            [call.set_keycode(3, "1234")],
             {},
-            id="commit_failed",
+            id="no_pin_parameter_commit_refused",
         ),
-        pytest.param(RuntimeError("not running"), GUEST, id="not_running"),
-        pytest.param(BleakError("gone"), {}, id="bleak"),
+        pytest.param(
+            _clear_keycode_without_pin_parameter,
+            None,
+            RuntimeError("not running"),
+            "lock_not_running",
+            [call.set_keycode(3, "1234")],
+            GUEST,
+            id="no_pin_parameter_not_running",
+        ),
+        pytest.param(
+            _clear_keycode_without_pin_parameter,
+            None,
+            BleakError("gone"),
+            "communication_error",
+            [call.set_keycode(3, "1234")],
+            {},
+            id="no_pin_parameter_bleak",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            KeycodeError("clear_keycode", OperationError.NO_BUFS),
+            None,
+            "keycode_error",
+            [call.clear_keycode(3)],
+            GUEST,
+            id="pin_parameter_clear_refused",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            RuntimeError("not running"),
+            None,
+            "lock_not_running",
+            [call.clear_keycode(3)],
+            GUEST,
+            id="pin_parameter_clear_not_running",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            BleakError("gone"),
+            None,
+            "communication_error",
+            [call.clear_keycode(3)],
+            {},
+            id="pin_parameter_clear_bleak",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            None,
+            RuntimeError("not running"),
+            "lock_not_running",
+            [call.clear_keycode(3), call.set_keycode(3, "1234")],
+            {},
+            id="pin_parameter_not_running_after_the_clear",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            None,
+            KeycodeError("commit_keycode", OperationError.KEYCODE_EXISTING_KEY),
+            "pin_already_in_use",
+            [call.clear_keycode(3), call.set_keycode(3, "1234")],
+            {},
+            id="pin_parameter_commit_refused_after_the_clear",
+        ),
     ],
 )
 async def test_failed_set_credential_record_handling(
@@ -402,18 +509,28 @@ async def test_failed_set_credential_record_handling(
     mock_lock: MockLock,
     entry: MockConfigEntry,
     hass_storage: dict[str, Any],
-    error: Exception,
+    clear_error: Exception | None,
+    set_error: Exception | None,
+    translation_key: str,
+    writes: list[Any],
     expected: dict[str, dict[str, str | None]],
 ) -> None:
-    """Test a failed set keeps the slot's record only when the slot is unchanged."""
+    """Test a failed set keeps the slot's record only when the slot is unchanged, and stops at the step that failed."""
     await _set_guest(hass)
-    mock_lock.push_lock.set_keycode.side_effect = error
-    with pytest.raises(HomeAssistantError):
+    calls_before = len(mock_lock.push_lock.mock_calls)
+    mock_lock.push_lock.clear_keycode.side_effect = clear_error
+    mock_lock.push_lock.set_keycode.side_effect = set_error
+    with pytest.raises(HomeAssistantError) as exc_info:
         await _call(
             hass,
             "set_lock_credential",
             {"credential_data": "1234", "credential_index": 3},
         )
+    assert exc_info.value.translation_key == translation_key
+    assert mock_lock.push_lock.mock_calls[calls_before:] == [
+        call.get_keycode(3),
+        *writes,
+    ]
     assert _stored_pins(hass_storage, entry) == expected
 
 

@@ -314,11 +314,20 @@ async def _async_set_credential(
             translation_key="slot_holds_other_pin",
             translation_placeholders={"slot": str(slot)},
         )
+    slot_cleared = False
     try:
+        # A library whose clear_keycode takes a PIN has a set_keycode that sends
+        # no Clear.
+        if entry.runtime_data.clear_keycode_takes_pin:
+            with _translate_keycode_errors():
+                await entry.runtime_data.lock.clear_keycode(slot)
+            slot_cleared = True
         with _translate_keycode_errors():
             await entry.runtime_data.lock.set_keycode(slot, pin)
     except HomeAssistantError as err:
-        if not _keycode_slot_unchanged(err.__cause__):
+        # A Clear the lock answered with success leaves the slot empty, so the
+        # record is dropped whatever failed after it.
+        if slot_cleared or not _keycode_slot_unchanged(err.__cause__):
             await pins.async_remove(slot)
         raise
     except asyncio.CancelledError:

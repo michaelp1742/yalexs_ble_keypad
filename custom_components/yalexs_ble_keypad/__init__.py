@@ -1,5 +1,6 @@
 """The Yale Access Bluetooth Keypad integration."""
 
+import inspect
 from typing import TYPE_CHECKING
 
 from homeassistant.const import CONF_ADDRESS, Platform
@@ -45,12 +46,16 @@ async def async_setup_entry(
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN, translation_key="owner_not_loaded"
         )
+    lock = owner.runtime_data.lock
     pins = PinStore(hass, entry)
     await pins.async_load()
     entry.runtime_data = YaleXSBLEKeypadData(
         title=owner.title,
         address=address,
-        lock=owner.runtime_data.lock,
+        lock=lock,
+        clear_keycode_takes_pin=(
+            "pin" in inspect.signature(lock.clear_keycode).parameters
+        ),
         pins=pins,
     )
 
