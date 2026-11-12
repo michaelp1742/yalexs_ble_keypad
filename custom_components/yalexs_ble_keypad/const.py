@@ -40,7 +40,8 @@ MAX_SLOT = 0xFFFF
 # The master code's slot when the cloud record's capabilities are not read.
 MASTER_CODE_SLOT = 0xFFEE
 
-# The PIN length the Yale Home and August Home apps take when the cloud record gives none.
+# The PIN length when the cloud record gives none, based on a static analysis of the
+# vendor's apps.
 DEFAULT_PIN_LENGTH = 5
 
 CONF_STATUS_RESULT = "status_result"
