@@ -38,6 +38,7 @@ def _parameters(
         pin_slot_min=1,
         pin_slot_max=250,
         master_pin_slot=0xFFEE,
+        supports_schedule_per_user=False,
         cloud_pins=cloud_pins,
     )
 
@@ -91,6 +92,31 @@ def _parameters(
                 master_pin_slot=None,
             ),
             id="lock_without_keypad_or_length",
+        ),
+        pytest.param(
+            [[cloud_record("front", ADDRESS)]],
+            {"front": {"lock": {"supportsSchedulePerUser": True}}},
+            replace(
+                _parameters(record_read=True),
+                has_keypad=False,
+                pin_length_min=5,
+                pin_length_max=5,
+                master_pin_slot=None,
+                supports_schedule_per_user=True,
+            ),
+            id="lock_supports_schedule_per_user",
+        ),
+        pytest.param(
+            [[cloud_record("front", ADDRESS)]],
+            {"front": {"lock": {"supportsSchedulePerUser": False}}},
+            replace(
+                _parameters(record_read=True),
+                has_keypad=False,
+                pin_length_min=5,
+                pin_length_max=5,
+                master_pin_slot=None,
+            ),
+            id="lock_without_schedule_per_user",
         ),
     ],
 )

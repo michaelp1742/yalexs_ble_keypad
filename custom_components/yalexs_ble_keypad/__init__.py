@@ -10,7 +10,13 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_WRITE_SEQUENCE, DOMAIN, OWNER_DOMAIN, WriteSequence
+from .const import (
+    CONF_SCHEDULE_FRAME,
+    CONF_WRITE_SEQUENCE,
+    DOMAIN,
+    OWNER_DOMAIN,
+    WriteSequence,
+)
 from .models import YaleXSBLEKeypadConfigEntry, YaleXSBLEKeypadData, entry_options
 from .services import async_setup_services
 from .store import PinStore, async_remove_pin_store
@@ -34,6 +40,21 @@ def async_loaded_owners(hass: HomeAssistant) -> dict[str, YALEXSBLEConfigEntry]:
     }
 
 
+def _log_option_fallback(
+    title: str, option: str, value: str, needs: str, fallback: str
+) -> None:
+    """Warn that the option's value needs a PushLock call this yalexs-ble does not have, and name the value the entry runs with."""
+    _LOGGER.warning(
+        "%s: The %s option %s needs %s, which this yalexs-ble does not have;"
+        " the entry runs with the value %s",
+        title,
+        option,
+        value,
+        needs,
+        fallback,
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the keypad PIN actions."""
     async_setup_services(hass)
@@ -50,18 +71,28 @@ async def async_setup_entry(
             translation_domain=DOMAIN, translation_key="owner_not_loaded"
         )
     lock = owner.runtime_data.lock
+    options = entry_options(entry)
     clear_keycode_takes_pin = "pin" in inspect.signature(lock.clear_keycode).parameters
-    write_sequence = WriteSequence(entry_options(entry)[CONF_WRITE_SEQUENCE])
+    write_sequence = WriteSequence(options[CONF_WRITE_SEQUENCE])
     if write_sequence is not WriteSequence.LIBRARY and not clear_keycode_takes_pin:
-        _LOGGER.warning(
-            "%s: The %s option %s needs a PushLock.clear_keycode with a pin"
-            " parameter, which this yalexs-ble does not have; the entry runs as %s",
+        _log_option_fallback(
             owner.title,
             CONF_WRITE_SEQUENCE,
             write_sequence,
+            "a PushLock.clear_keycode with a pin parameter",
             WriteSequence.LIBRARY,
         )
         write_sequence = WriteSequence.LIBRARY
+    schedule_frame: bool = options[CONF_SCHEDULE_FRAME]
+    if schedule_frame and not hasattr(lock, "set_keycode_schedule"):
+        _log_option_fallback(
+            owner.title,
+            CONF_SCHEDULE_FRAME,
+            "on",
+            "PushLock.set_keycode_schedule",
+            "off",
+        )
+        schedule_frame = False
     pins = PinStore(hass, entry)
     await pins.async_load()
     entry.runtime_data = YaleXSBLEKeypadData(
@@ -70,6 +101,7 @@ async def async_setup_entry(
         lock=lock,
         clear_keycode_takes_pin=clear_keycode_takes_pin,
         write_sequence=write_sequence,
+        schedule_frame=schedule_frame,
         pins=pins,
     )
 

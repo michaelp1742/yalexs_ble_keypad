@@ -303,6 +303,21 @@ async def _async_clear_before_set(
     return False
 
 
+async def _async_send_schedule_frame(
+    entry: YaleXSBLEKeypadConfigEntry, slot: int
+) -> None:
+    """Send the per-user schedule frame for the slot, whose PIN the lock has committed."""
+    with _translate_keycode_errors():
+        try:
+            await entry.runtime_data.lock.set_keycode_schedule(slot)
+        except TimeoutError:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="schedule_frame_unanswered",
+                translation_placeholders={"slot": str(slot)},
+            ) from None
+
+
 async def _async_set_credential(
     hass: HomeAssistant,
     entry: YaleXSBLEKeypadConfigEntry,
@@ -379,6 +394,8 @@ async def _async_set_credential(
         pin=pin, name=data.get(YaleXSBLEKeypadServiceArgument.NAME) or None
     )
     await pins.async_set(slot, stored)
+    if entry.runtime_data.schedule_frame and parameters.supports_schedule_per_user:
+        await _async_send_schedule_frame(entry, slot)
     _async_record_programming(entry, context, EVENT_PIN_SET, slot, stored.name, pin)
 
 

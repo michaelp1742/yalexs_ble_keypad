@@ -66,16 +66,28 @@ async def _clear_keycode_with_pin_parameter(slot: int, pin: str | None = None) -
     """Stand in for a clear_keycode that has a pin parameter, with which a set calls clear_keycode before set_keycode under library and apps."""
 
 
+async def _set_keycode_schedule(slot: int, credential_type: int = 0xFF) -> None:
+    """Stand in for PushLock.set_keycode_schedule."""
+
+
 class MockLock:
     """Holder for the mocked PushLock."""
 
-    def __init__(self, clear_keycode: Callable[..., Awaitable[None]]) -> None:
-        """Initialize the mock, with clear_keycode in the signature given."""
+    def __init__(
+        self,
+        clear_keycode: Callable[..., Awaitable[None]],
+        set_keycode_schedule: Callable[..., Awaitable[None]] | None,
+    ) -> None:
+        """Initialize the mock, with clear_keycode in the signature given, and set_keycode_schedule in the signature given or absent when None."""
         self.push_lock = MagicMock()
         self.push_lock.address = ADDRESS
         self.push_lock.get_keycode = AsyncMock(return_value=None)
         self.push_lock.set_keycode = AsyncMock()
         self.push_lock.clear_keycode = create_autospec(clear_keycode)
+        if set_keycode_schedule is None:
+            del self.push_lock.set_keycode_schedule
+        else:
+            self.push_lock.set_keycode_schedule = create_autospec(set_keycode_schedule)
 
 
 @pytest.fixture
@@ -85,9 +97,18 @@ def clear_keycode() -> Callable[..., Awaitable[None]]:
 
 
 @pytest.fixture
-def mock_lock(clear_keycode: Callable[..., Awaitable[None]]) -> MockLock:
+def set_keycode_schedule() -> Callable[..., Awaitable[None]] | None:
+    """Return the function the mocked set_keycode_schedule takes its signature from: None, for a PushLock without it, unless a test parametrizes the function."""
+    return None
+
+
+@pytest.fixture
+def mock_lock(
+    clear_keycode: Callable[..., Awaitable[None]],
+    set_keycode_schedule: Callable[..., Awaitable[None]] | None,
+) -> MockLock:
     """Return a mocked lock."""
-    return MockLock(clear_keycode)
+    return MockLock(clear_keycode, set_keycode_schedule)
 
 
 @pytest.fixture
@@ -1905,19 +1926,38 @@ async def test_clear_sends_the_slots_pin_as_the_key_under_apps_and_no_clear(
 
 
 @pytest.mark.parametrize(
-    "options",
+    ("options", "message"),
     [
-        pytest.param({"write_sequence": "apps"}, id="apps"),
-        pytest.param({"write_sequence": "no_clear"}, id="no_clear"),
+        pytest.param(
+            {"write_sequence": "apps"},
+            f"{TITLE}: The write_sequence option apps needs a PushLock.clear_keycode"
+            " with a pin parameter, which this yalexs-ble does not have; the entry"
+            " runs with the value library",
+            id="write_sequence_apps",
+        ),
+        pytest.param(
+            {"write_sequence": "no_clear"},
+            f"{TITLE}: The write_sequence option no_clear needs a"
+            " PushLock.clear_keycode with a pin parameter, which this yalexs-ble does"
+            " not have; the entry runs with the value library",
+            id="write_sequence_no_clear",
+        ),
+        pytest.param(
+            {"schedule_frame": True},
+            f"{TITLE}: The schedule_frame option on needs"
+            " PushLock.set_keycode_schedule, which this yalexs-ble does not have; the"
+            " entry runs with the value off",
+            id="schedule_frame",
+        ),
     ],
 )
-async def test_write_sequence_without_a_clear_keycode_pin_parameter_warns_once(
+async def test_option_without_its_library_call_warns_once(
     hass: HomeAssistant,
     caplog: pytest.LogCaptureFixture,
     entry: MockConfigEntry,
-    options: dict[str, Any],
+    message: str,
 ) -> None:
-    """Setup logs one warning naming the option and clear_keycode when the option needs a clear_keycode with a pin parameter and the library's has none."""
+    """Setup logs one warning naming the option and the call when the option needs a call the library's PushLock does not have."""
     # The entry fixture sets the entry up, so the warning is among caplog's records of the setup phase.
     warnings = [
         record
@@ -1925,12 +1965,248 @@ async def test_write_sequence_without_a_clear_keycode_pin_parameter_warns_once(
         if record.name == "custom_components.yalexs_ble_keypad"
         and record.levelno == logging.WARNING
     ]
-    assert [record.getMessage() for record in warnings] == [
-        f"{TITLE}: The write_sequence option {options['write_sequence']} needs a"
-        " PushLock.clear_keycode with a pin parameter, which this yalexs-ble does"
-        " not have; the entry runs as library"
-    ]
+    assert [record.getMessage() for record in warnings] == [message]
     assert entry.state is ConfigEntryState.LOADED
+
+
+# Parametrizes a test with a PushLock that has a clear_keycode pin parameter and set_keycode_schedule, and with the schedule frame option on.
+_SCHEDULE_FRAME_ON = pytest.mark.parametrize(
+    ("clear_keycode", "set_keycode_schedule", "options"),
+    [
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            _set_keycode_schedule,
+            {"schedule_frame": True},
+            id="schedule_frame_on",
+        )
+    ],
+)
+
+
+async def _async_load_front_door_record(
+    hass: HomeAssistant, supports_schedule_per_user: bool
+) -> None:
+    """Load the Front Door's cloud record with supportsSchedulePerUser as given."""
+    capabilities = deepcopy(FRONT_DOOR_CAPABILITIES)
+    capabilities["lock"]["supportsSchedulePerUser"] = supports_schedule_per_user
+    await async_setup_cloud(hass, [FRONT_DOOR_RECORD], {"front": capabilities})
+
+
+@pytest.mark.usefixtures("entry")
+@pytest.mark.parametrize(
+    ("clear_keycode", "set_keycode_schedule", "options", "record", "schedule_calls"),
+    [
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            _set_keycode_schedule,
+            {"schedule_frame": True},
+            True,
+            [call.set_keycode_schedule(12)],
+            id="on_supported",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            _set_keycode_schedule,
+            {"schedule_frame": True},
+            False,
+            [],
+            id="on_not_supported",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            _set_keycode_schedule,
+            {"schedule_frame": True},
+            None,
+            [],
+            id="on_no_record",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            _set_keycode_schedule,
+            {},
+            True,
+            [],
+            id="off_supported",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            None,
+            {"schedule_frame": True},
+            True,
+            [],
+            id="on_supported_no_library_call",
+        ),
+    ],
+)
+async def test_set_sends_the_schedule_frame_when_on_and_the_record_supports_it(
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    record: bool | None,
+    schedule_calls: list[Any],
+) -> None:
+    """A set calls set_keycode_schedule(slot) after set_keycode only with the option on, the library call present, and supportsSchedulePerUser true in the cloud record, and stores the PIN and records pin_set either way."""
+    if record is not None:
+        await _async_load_front_door_record(hass, record)
+
+    await _call(
+        hass,
+        "set_lock_credential",
+        {"credential_data": "123456", "credential_index": 12, "name": "Cleaner"},
+    )
+
+    assert mock_lock.push_lock.mock_calls == [
+        call.get_keycode(12),
+        call.clear_keycode(12),
+        call.set_keycode(12, "123456"),
+        *schedule_calls,
+    ]
+    assert _stored_pins(hass_storage, entry) == {
+        "12": {"pin": "123456", "name": "Cleaner"}
+    }
+    assert hass.states.get(EVENT_ENTITY_ID).attributes["event_type"] == "pin_set"
+
+
+@pytest.mark.usefixtures("entry")
+@_SCHEDULE_FRAME_ON
+async def test_schedule_frame_follows_the_store_and_precedes_the_event(
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A set calls set_keycode_schedule once the store holds the new PIN and before it writes the pin_set event."""
+    await _async_load_front_door_record(hass, True)
+    at_frame: list[tuple[dict[str, Any], str]] = []
+
+    async def frame(slot: int, credential_type: int = 0xFF) -> None:
+        at_frame.append(
+            (
+                deepcopy(_stored_pins(hass_storage, entry)),
+                hass.states.get(EVENT_ENTITY_ID).state,
+            )
+        )
+
+    mock_lock.push_lock.set_keycode_schedule.side_effect = frame
+
+    await _call(
+        hass,
+        "set_lock_credential",
+        {"credential_data": "123456", "credential_index": 12, "name": "Cleaner"},
+    )
+
+    assert at_frame == [({"12": {"pin": "123456", "name": "Cleaner"}}, STATE_UNKNOWN)]
+    assert hass.states.get(EVENT_ENTITY_ID).state != STATE_UNKNOWN
+
+
+@pytest.mark.usefixtures("entry")
+@_SCHEDULE_FRAME_ON
+@pytest.mark.parametrize(
+    ("error", "key", "message"),
+    [
+        pytest.param(
+            TimeoutError(
+                "Front Door: lock did not answer set_keycode_schedule:"
+                " KEYCODE_ACCESS unanswered"
+            ),
+            "schedule_frame_unanswered",
+            "The lock committed the PIN at slot 12, and the per-user schedule frame"
+            " that follows it was not answered",
+            id="unanswered",
+        ),
+        pytest.param(
+            RuntimeError(
+                "Front Door: set_keycode_schedule not possible because not running"
+            ),
+            "lock_not_running",
+            "The lock connection is not running",
+            id="not_running",
+        ),
+    ],
+)
+async def test_failed_schedule_frame_keeps_the_new_pin_and_records_nothing(
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    key: str,
+    message: str,
+) -> None:
+    """A set whose set_keycode_schedule call fails raises that failure's key, keeps the slot's record with the new PIN, and writes no event and no info line."""
+    await _async_load_front_door_record(hass, True)
+    await _call(
+        hass,
+        "set_lock_credential",
+        {"credential_data": "123456", "credential_index": 12, "name": "Old"},
+    )
+    event_state = hass.states.get(EVENT_ENTITY_ID)
+    calls_before = len(mock_lock.push_lock.mock_calls)
+    mock_lock.push_lock.get_keycode.return_value = "123456"
+    mock_lock.push_lock.set_keycode_schedule.side_effect = error
+    caplog.clear()
+    caplog.set_level(logging.INFO, logger="custom_components.yalexs_ble_keypad")
+
+    with pytest.raises(HomeAssistantError, match=message) as exc_info:
+        await _call(
+            hass,
+            "set_lock_credential",
+            {"credential_data": "654321", "credential_index": 12, "name": "New"},
+        )
+
+    assert exc_info.value.translation_key == key
+    assert mock_lock.push_lock.mock_calls[calls_before:] == [
+        call.get_keycode(12),
+        call.clear_keycode(12),
+        call.set_keycode(12, "654321"),
+        call.set_keycode_schedule(12),
+    ]
+    assert _stored_pins(hass_storage, entry) == {"12": {"pin": "654321", "name": "New"}}
+    assert hass.states.get(EVENT_ENTITY_ID) == event_state
+    assert not [
+        record
+        for record in caplog.records
+        if record.name == "custom_components.yalexs_ble_keypad.services"
+        and record.levelno == logging.INFO
+    ]
+
+
+@pytest.mark.usefixtures("entry")
+@_SCHEDULE_FRAME_ON
+async def test_cancelled_schedule_frame_keeps_the_new_pin_and_records_nothing(
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A set cancelled during its set_keycode_schedule call keeps the slot's record with the new PIN, writes no event, and ends in CancelledError."""
+    await _async_load_front_door_record(hass, True)
+    event_state = hass.states.get(EVENT_ENTITY_ID)
+    started = asyncio.Event()
+
+    async def hang(slot: int, credential_type: int = 0xFF) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    mock_lock.push_lock.set_keycode_schedule.side_effect = hang
+    task = hass.async_create_task(
+        _call(
+            hass,
+            "set_lock_credential",
+            {"credential_data": "123456", "credential_index": 12, "name": "Cleaner"},
+        )
+    )
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert _stored_pins(hass_storage, entry) == {
+        "12": {"pin": "123456", "name": "Cleaner"}
+    }
+    assert hass.states.get(EVENT_ENTITY_ID) == event_state
 
 
 @pytest.mark.usefixtures("entry")

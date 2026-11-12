@@ -40,6 +40,7 @@ class LockPinParameters:
     pin_slot_min: int
     pin_slot_max: int
     master_pin_slot: int | None
+    supports_schedule_per_user: bool
     cloud_pins: tuple[CloudPin, ...]
 
 
@@ -90,6 +91,7 @@ def lock_pin_parameters(hass: HomeAssistant, address: str) -> LockPinParameters:
     pin_length_min, pin_length_max = MIN_PIN_LENGTH, MAX_PIN_LENGTH
     pin_slot_min, pin_slot_max = MIN_PIN_SLOT, MAX_PIN_SLOT
     master_pin_slot: int | None = MASTER_CODE_SLOT
+    supports_schedule_per_user = False
     if detail is not None and (capabilities := _lock_capabilities(detail)) is not None:
         has_keypad = (
             detail.keypad is not None or capabilities.get("integratedKeypad") is True
@@ -101,6 +103,7 @@ def lock_pin_parameters(hass: HomeAssistant, address: str) -> LockPinParameters:
             if isinstance(slot := capabilities.get("masterPinSlot"), int) and slot > 0
             else None
         )
+        supports_schedule_per_user = capabilities.get("supportsSchedulePerUser") is True
     return LockPinParameters(
         record_read=detail is not None,
         has_keypad=has_keypad,
@@ -109,6 +112,7 @@ def lock_pin_parameters(hass: HomeAssistant, address: str) -> LockPinParameters:
         pin_slot_min=pin_slot_min,
         pin_slot_max=pin_slot_max,
         master_pin_slot=master_pin_slot,
+        supports_schedule_per_user=supports_schedule_per_user,
         cloud_pins=()
         if detail is None
         else tuple(

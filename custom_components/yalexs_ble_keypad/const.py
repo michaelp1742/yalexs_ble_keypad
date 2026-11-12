@@ -45,6 +45,7 @@ DEFAULT_PIN_LENGTH = 5
 
 CONF_STATUS_RESULT = "status_result"
 CONF_WRITE_SEQUENCE = "write_sequence"
+CONF_SCHEDULE_FRAME = "schedule_frame"
 
 
 class WriteSequence(StrEnum):
@@ -58,6 +59,7 @@ class WriteSequence(StrEnum):
 DEFAULT_OPTIONS: Final[dict[str, Any]] = {
     CONF_STATUS_RESULT: True,
     CONF_WRITE_SEQUENCE: WriteSequence.LIBRARY,
+    CONF_SCHEDULE_FRAME: False,
 }
 
 EVENT_PIN_SET = "pin_set"

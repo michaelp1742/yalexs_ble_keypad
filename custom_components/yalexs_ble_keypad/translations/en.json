@@ -91,6 +91,9 @@
     "pin_in_use": {
       "message": "This PIN is already assigned to slot {slot}. Nothing was sent to the lock."
     },
+    "schedule_frame_unanswered": {
+      "message": "The lock committed the PIN at slot {slot}, and the per-user schedule frame that follows it was not answered. This integration keeps the PIN for that slot. Run the set again to send the frame."
+    },
     "slot_holds_other_pin": {
       "message": "The lock answered that slot {slot} holds a PIN other than the one this integration wrote there. Nothing was written to the lock, and this integration no longer keeps a PIN for that slot."
     },
@@ -106,11 +109,13 @@
       "init": {
         "data": {
           "status_result": "Status answer",
-          "write_sequence": "Write sequence"
+          "write_sequence": "Write sequence",
+          "schedule_frame": "Per-user schedule frame"
         },
         "data_description": {
           "status_result": "Adds result and pin to the status action's answer. result is pin, empty, the name of the lock's refusal, malformed, or timeout, and none of these raises an error. pin is the PIN the lock returned, or null when the slot is empty or the read failed. credential_exists is null unless the result is pin or empty.",
-          "write_sequence": "The frames the set action sends after its checks and its read of the slot. Library sends a Clear with seven 0xFF, then Set, Access, and Commit. Apps sends a Clear with the PIN being set, goes on when the lock refuses that Clear, then sends Set, Access, and Commit, as the Yale Home and August Home apps do. No Clear sends Set, Access, and Commit with no Clear. Under Apps and No Clear the clear action sends the slot's PIN in its Clear, the one this integration set there or the one in the lock's cloud record, and seven 0xFF when it knows neither. Apps and No Clear need a yalexs-ble whose clear_keycode takes a PIN; with any other, the entry runs as Library and logs a warning at setup."
+          "write_sequence": "The frames the set action sends after its checks and its read of the slot. Library sends a Clear with seven 0xFF, then Set, Access, and Commit. Apps sends a Clear with the PIN being set, goes on when the lock refuses that Clear, then sends Set, Access, and Commit, as the Yale Home and August Home apps do. No Clear sends Set, Access, and Commit with no Clear. Under Apps and No Clear the clear action sends the slot's PIN in its Clear, the one this integration set there or the one in the lock's cloud record, and seven 0xFF when it knows neither. Apps and No Clear need a yalexs-ble whose clear_keycode takes a PIN; with any other, the entry runs as Library and logs a warning at setup.",
+          "schedule_frame": "After the lock answers the set's Commit with success and this integration has stored the PIN, the set action sends the per-user schedule frame, an always-valid Access frame that names the slot, when the lock's cloud record has supportsSchedulePerUser true. When that frame fails, the set fails and the PIN stays stored. The option needs a loaded Yale Home entry that holds the lock's cloud record, and a yalexs-ble whose PushLock has set_keycode_schedule; with any other yalexs-ble, the entry runs with this option off and logs a warning at setup."
         }
       }
     }

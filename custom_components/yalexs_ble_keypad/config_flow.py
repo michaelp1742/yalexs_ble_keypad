@@ -21,6 +21,7 @@ from homeassistant.helpers.selector import (
 
 from . import async_loaded_owners
 from .const import (
+    CONF_SCHEDULE_FRAME,
     CONF_STATUS_RESULT,
     CONF_WRITE_SEQUENCE,
     DEFAULT_OPTIONS,
@@ -114,6 +115,9 @@ class OptionsFlowHandler(OptionsFlowWithReload):
                             translation_key=CONF_WRITE_SEQUENCE,
                         )
                     ),
+                    probatio.Required(
+                        CONF_SCHEDULE_FRAME, default=options[CONF_SCHEDULE_FRAME]
+                    ): bool,
                 }
             ),
         )
