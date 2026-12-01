@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/Michaelp1742/yalexs_ble_keypad/issues",
   "loggers": ["yalexs_ble_credentials"],
   "requirements": ["yalexs-ble-credentials"],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

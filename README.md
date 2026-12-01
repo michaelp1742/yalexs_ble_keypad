@@ -231,17 +231,13 @@ integration's page. A set whose schedule frame failed logs no such line.
 
 - Home Assistant 2026.10.0 or later.
 - The Yale Access Bluetooth integration, set up for the lock.
-- A yalexs-ble with `NotRunningError` and `ResultUnknownError`, the typed errors of
-  [Yale-Libs/yalexs-ble#449](https://github.com/Yale-Libs/yalexs-ble/pull/449), and with the keycode changes that set
-  `KeycodeError.command` to the `Commands` member of the refused frame and export `Commands` from `yalexs_ble`. No
-  yalexs-ble release has either. This integration imports `Commands`, `KeycodeError`, `NotRunningError`, and
-  `OperationError` from `yalexs_ble` and calls the lock's `get_keycode`, `set_keycode`, and `clear_keycode`. The
-  yalexs-ble that Home Assistant 2026.10 installs, 4.0.1, has none of these four, and the one that Home Assistant
-  2026.11 installs, 4.1.2, has only `KeycodeError` of them. With either, or with any other yalexs-ble that has no
-  `Commands` or no `NotRunningError` in `yalexs_ble`, Home Assistant cannot load this integration and logs an
-  `ImportError`.
-- That yalexs-ble requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography 50.0.2.
-  Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
+- `yalexs-ble-credentials`, and the yalexs-ble it needs, one with `PushLock.lease_lock()`. `yalexs-ble-credentials` is
+  not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
+  Assistant then takes the installed version. With a yalexs-ble that lacks a name this integration or
+  `yalexs-ble-credentials` imports from it, such as `Commands`, `NotRunningError`, or `LeasedLock`, Home Assistant
+  cannot load this integration and logs an `ImportError`.
+- The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography
+  50.0.2. Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
 - For **Per-user schedule frame**, `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items
   below. Without it a set sends no schedule frame, and nothing says so.
 - For every check that reads the lock's cloud record, the Yale Home integration, set up for the account that holds the
