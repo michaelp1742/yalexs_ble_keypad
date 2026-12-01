@@ -8,6 +8,7 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Michaelp1742/yalexs_ble_keypad/issues",
-  "requirements": [],
+  "loggers": ["yalexs_ble_credentials"],
+  "requirements": ["yalexs-ble-credentials"],
   "version": "0.5.0"
 }

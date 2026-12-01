@@ -57,24 +57,24 @@ Before anything is sent to the lock, the action refuses:
 - a slot that any entry of the `pins` block of the lock's cloud record holds, whatever the entry's state
   (`slot_in_use`).
 
-The action then reads the slot from the lock with yalexs-ble's `get_keycode`. At a slot for which this integration keeps
-no PIN, it refuses the set with `slot_not_empty` when the lock answers that the slot holds a PIN. This finds a PIN the
-record does not show, such as one added in the Yale Home app since Yale Home last fetched the record. At a slot for
-which this integration keeps a PIN, the set goes on when the slot is empty, holds that PIN, or holds the PIN being set,
-so a set replaces that PIN in place, and a set retried after one that stopped partway is not refused for its own PIN.
-When the slot holds any other PIN, the action refuses the set with `slot_holds_other_pin` and drops the slot's record,
-since the slot no longer holds the PIN this integration wrote. A read that fails fails the set, nothing is written, and
-the slot's record stays as it was.
+The action then reads the slot from the lock with yalexs-ble-credentials' `get_keycode`. At a slot for which this
+integration keeps no PIN, it refuses the set with `slot_not_empty` when the lock answers that the slot holds a PIN. This
+finds a PIN the record does not show, such as one added in the Yale Home app since Yale Home last fetched the record. At
+a slot for which this integration keeps a PIN, the set goes on when the slot is empty, holds that PIN, or holds the PIN
+being set, so a set replaces that PIN in place, and a set retried after one that stopped partway is not refused for its
+own PIN. When the slot holds any other PIN, the action refuses the set with `slot_holds_other_pin` and drops the slot's
+record, since the slot no longer holds the PIN this integration wrote. A read that fails fails the set, nothing is
+written, and the slot's record stays as it was.
 
-The action then writes the PIN, valid at all times, with yalexs-ble's `set_keycode`. Whether it calls `clear_keycode`
-before it, and the frames the calls send, follow the yalexs-ble and [**Write sequence**](#the-options):
+The action then writes the PIN, valid at all times, with yalexs-ble-credentials' `set_keycode`. Whether it calls
+`clear_keycode` before it, and the frames the calls send, follow [**Write sequence**](#the-options). Each call takes the
+lock's `PushLock` first, shown here as `lock`:
 
-| yalexs-ble | **Write sequence** | Calls | Frames |
-|---|---|---|---|
-| a `clear_keycode` with no `pin` parameter | **Library**, the only value the entry runs with | `set_keycode(slot, pin)` | a Clear with seven `0xFF`, then Set, Access, and Commit |
-| a `clear_keycode` with a `pin` parameter | **Library** | `clear_keycode(slot)`, then `set_keycode(slot, pin)` | a Clear with seven `0xFF`, then Set, Access, and Commit |
-| a `clear_keycode` with a `pin` parameter | **Apps** | `clear_keycode(slot, pin)`, then `set_keycode(slot, pin)` | a Clear with the PIN being set, then Set, Access, and Commit |
-| a `clear_keycode` with a `pin` parameter | **No Clear** | `set_keycode(slot, pin)` | Set, Access, and Commit |
+| **Write sequence** | Calls | Frames |
+|---|---|---|
+| **Library** | `clear_keycode(lock, slot)`, then `set_keycode(lock, slot, pin)` | a Clear with seven `0xFF`, then Set, Access, and Commit |
+| **Apps** | `clear_keycode(lock, slot, pin)`, then `set_keycode(lock, slot, pin)` | a Clear with the PIN being set, then Set, Access, and Commit |
+| **No Clear** | `set_keycode(lock, slot, pin)` | Set, Access, and Commit |
 
 Under **Library** a Clear that the lock refuses fails the set with `keycode_error`, and no Set is sent. Under **Apps**
 the integration logs every refusal of the Clear at debug and the set goes on to `set_keycode`; any other failure of
@@ -82,22 +82,18 @@ the Clear fails the set.
 
 When the lock answers the Commit with success, the integration keeps the PIN with the name the call gave, or with no
 name when it gave none. With [**Per-user schedule frame**](#the-options) on and `supportsSchedulePerUser` true in the
-lock's cloud record, the action then calls yalexs-ble's `set_keycode_schedule(slot)`, which sends the per-user
-schedule frame, an always-valid Access frame that names the slot. A set succeeds when the lock answers its Commit with
-success and, when the set sends the schedule frame, answers that frame.
+lock's cloud record, the action then calls yalexs-ble-credentials' `set_keycode_schedule(lock, slot)`, which sends the
+per-user schedule frame, an always-valid Access frame that names the slot. A set succeeds when the lock answers its
+Commit with success and, when the set sends the schedule frame, answers that frame.
 
-When the Clear or `set_keycode` fails, what happens to the slot's record depends on the yalexs-ble and on whether a
-Clear succeeded in that set:
+When the Clear or `set_keycode` fails, what happens to the slot's record depends on whether a Clear succeeded in that
+set:
 
-- On a yalexs-ble whose `clear_keycode` has no `pin` parameter, the integration keeps the slot's record when the write
-  fails with `lock_not_running`, or because the lock refused the Clear that starts the set, and drops it on any other
-  failure of the write.
-- On a yalexs-ble whose `clear_keycode` has a `pin` parameter, when the Clear fails the set, the integration keeps the
-  record for a refusal (under **Library**) and for `lock_not_running`, and drops it on any other failure. After a Clear
-  that succeeded, the integration takes the slot as empty, and every failure of `set_keycode` drops the record,
-  `lock_not_running` included. With no Clear that succeeded, under **No Clear** or under **Apps** with a refused Clear,
-  the integration keeps the record when the lock refuses a step of `set_keycode` or the write fails with
-  `lock_not_running`, and drops it on any other failure.
+- When the Clear fails the set, the integration keeps the record for a refusal (under **Library**) and for
+  `lock_not_running`, and drops it on any other failure. After a Clear that succeeded, the integration takes the slot
+  as empty, and every failure of `set_keycode` drops the record, `lock_not_running` included. With no Clear that
+  succeeded, under **No Clear** or under **Apps** with a refused Clear, the integration keeps the record when the lock
+  refuses a step of `set_keycode` or the write fails with `lock_not_running`, and drops it on any other failure.
 - When the call is cancelled while the Clear or `set_keycode` runs, the integration drops the record.
 
 When the schedule frame fails, the set fails and the slot's record keeps the new PIN, since the lock committed it. A
@@ -114,20 +110,20 @@ cancelled while the schedule frame runs keeps the record with the new PIN too.
 | `credential_type` | `pin` |
 | `credential_index` | the slot |
 
-The action refuses a slot outside the range and the master code's slot before anything is sent, and then sends the
-Clear with yalexs-ble's `clear_keycode`, with no read of the slot first. Under **Write sequence** at **Library** the
-Clear's key is seven `0xFF`, whatever the slot holds, a PIN added in the Yale Home app included. Under **Apps** and
-**No Clear** its key is the slot's PIN: the one this integration keeps for the slot, else the one that the `pins`
-block of the lock's cloud record holds at the slot, else seven `0xFF` when it knows neither. When the lock answers the
-Clear with success, the clear succeeds and the integration drops the slot's record. When the clear fails with
-`lock_not_running`, or because the lock refused it, the integration keeps the record. On any other failure, and when
-the call is cancelled, it drops the record.
+The action refuses a slot outside the range and the master code's slot before anything is sent, and then sends the Clear
+with yalexs-ble-credentials' `clear_keycode`, with no read of the slot first. Under **Write sequence** at **Library**
+the Clear's key is seven `0xFF`, whatever the slot holds, a PIN added in the Yale Home app included. Under **Apps** and
+**No Clear** its key is the slot's PIN: the one this integration keeps for the slot, else the one that the `pins` block
+of the lock's cloud record holds at the slot, else seven `0xFF` when it knows neither. When the lock answers the Clear
+with success, the clear succeeds and the integration drops the slot's record. When the clear fails with
+`lock_not_running`, or because the lock refused it, the integration keeps the record. On any other failure, and when the
+call is cancelled, it drops the record.
 
 ### Get lock credential status
 
-`yalexs_ble_keypad.get_lock_credential_status` reads a slot from the lock with yalexs-ble's `get_keycode` and returns a
-response. It takes `credential_type` and `credential_index`, as the clear does, and refuses a slot outside the range
-before anything is sent.
+`yalexs_ble_keypad.get_lock_credential_status` reads a slot from the lock with yalexs-ble-credentials' `get_keycode` and
+returns a response. It takes `credential_type` and `credential_index`, as the clear does, and refuses a slot outside the
+range before anything is sent.
 
 ```yaml
 action: yalexs_ble_keypad.get_lock_credential_status
@@ -246,17 +242,8 @@ integration's page. A set whose schedule frame failed logs no such line.
   `ImportError`.
 - That yalexs-ble requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography 50.0.2.
   Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
-- For **Write sequence** at **Apps** or **No Clear**, a yalexs-ble whose `clear_keycode` has a `pin` parameter, and for
-  **Per-user schedule frame**, a yalexs-ble whose `PushLock` has `set_keycode_schedule`. The yalexs-ble with the
-  keycode changes above has both, and its `set_keycode` sends no Clear. The integration takes a `clear_keycode` with a
-  `pin` parameter to mean a `set_keycode` that sends no Clear, and under **Library** then calls `clear_keycode(slot)`
-  before `set_keycode`, so the lock receives the same frames under **Library** whether or not `clear_keycode` has a
-  `pin` parameter. At each setup the integration reads whether the lock's `PushLock` has each of the two. When an
-  option's value needs one that it lacks, the integration logs a warning, such as
-  `Front Door: The write_sequence option apps needs a PushLock.clear_keycode with a pin parameter, which this yalexs-ble does not have; the entry runs with the value library`,
-  and the entry runs with **Write sequence** at **Library**, or with **Per-user schedule frame** off. The schedule
-  frame also needs `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items below; without
-  it a set sends no schedule frame, and nothing says so.
+- For **Per-user schedule frame**, `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items
+  below. Without it a set sends no schedule frame, and nothing says so.
 - For every check that reads the lock's cloud record, the Yale Home integration, set up for the account that holds the
   lock. These are the four rules of [What it adds](#what-it-adds), the check of a PIN against the record's PINs, and
   the check of a set's slot against the record's `pins` block. The record also gives the clear action's Clear its PIN
@@ -336,15 +323,13 @@ clear action's Clear:
 | **No Clear** | Set, Access, and Commit | the slot's PIN, else seven `0xFF` |
 
 The slot's PIN is the one this integration keeps for the slot, else the one that the `pins` block of the lock's cloud
-record holds at the slot. **Apps** and **No Clear** need a yalexs-ble whose `clear_keycode` has a `pin` parameter;
-with any other, the entry runs as **Library** and logs a warning at setup ([Requirements](#requirements)). The calls,
-and the slot's record after a failed set, are under [Set lock credential](#set-lock-credential).
+record holds at the slot. The calls, and the slot's record after a failed set, are under
+[Set lock credential](#set-lock-credential).
 
 **Per-user schedule frame.** With it on, after the lock answers the set's Commit with success and this integration has
 stored the PIN, the set action sends the per-user schedule frame, an always-valid Access frame that names the slot,
-when the lock's cloud record has `supportsSchedulePerUser` true. When that frame fails, the set fails and the PIN stays
-stored. The option needs a yalexs-ble whose `PushLock` has `set_keycode_schedule`; with any other, the entry runs with
-the option off and logs a warning at setup ([Requirements](#requirements)).
+when the lock's cloud record has `supportsSchedulePerUser` true ([Requirements](#requirements)). When that frame fails,
+the set fails and the PIN stays stored.
 
 An entry made by an earlier version holds no value for **Write sequence** or **Per-user schedule frame**, and runs with
 **Library** and off until its options are saved.
@@ -389,5 +374,5 @@ uv pip install -r requirements_test.txt
 .venv/bin/pre-commit run --all-files
 ```
 
-`requirements_test.txt` installs yalexs-ble and yalexs from local clones at fixed commits, so it resolves only on a
-machine that has those clones.
+`requirements_test.txt` installs yalexs-ble, yalexs-ble-credentials, and yalexs from local clones at fixed commits, so
+it resolves only on a machine that has those clones.
