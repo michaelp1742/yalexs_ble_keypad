@@ -16,7 +16,13 @@ from pytest_homeassistant_custom_component.common import (
     MockUser,
     async_capture_events,
 )
-from yalexs_ble import KeycodeError, YaleXSBLEError
+from yalexs_ble import (
+    Commands,
+    KeycodeError,
+    NotRunningError,
+    ResultUnknownError,
+    YaleXSBLEError,
+)
 from yalexs_ble.const import OperationError
 from yalexs_ble.session import ResponseError
 
@@ -233,10 +239,10 @@ def _call(
         pytest.param(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "apps"},
-            KeycodeError("clear_keycode", OperationError.NO_BUFS),
+            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
             [call.clear_keycode(12, "1234"), call.set_keycode(12, "1234")],
             [
-                "Front Door: Clear before the set at slot 12 refused: clear_keycode"
+                "Front Door: Clear before the set at slot 12 refused: KEYCODE_CLEAR"
                 " failed: NO_BUFS (0x39)"
             ],
             id="pin_parameter_apps_clear_refused",
@@ -446,13 +452,13 @@ async def test_set_credential_rejects_slot_and_type_before_the_lock(
     ("error", "exception", "message"),
     [
         pytest.param(
-            KeycodeError("commit_keycode", OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
             ServiceValidationError,
             "already exists on the lock",
             id="existing_key",
         ),
         pytest.param(
-            KeycodeError("commit_keycode", OperationError.NACK),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.NACK),
             HomeAssistantError,
             "rejected the keypad request",
             id="keycode_error",
@@ -508,7 +514,7 @@ async def test_set_credential_errors(
             _clear_keycode_without_pin_parameter,
             {},
             None,
-            KeycodeError("clear_keycode", OperationError.KEYCODE_NOSPACE),
+            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
             HomeAssistantError,
             "keycode_error",
             [call.set_keycode(3, "1234")],
@@ -519,7 +525,7 @@ async def test_set_credential_errors(
             _clear_keycode_without_pin_parameter,
             {},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_NOSPACE),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE),
             HomeAssistantError,
             "keycode_no_space",
             [call.set_keycode(3, "1234")],
@@ -530,7 +536,7 @@ async def test_set_credential_errors(
             _clear_keycode_without_pin_parameter,
             {},
             None,
-            RuntimeError("not running"),
+            NotRunningError("Front Door: set_keycode not possible because not running"),
             HomeAssistantError,
             "lock_not_running",
             [call.set_keycode(3, "1234")],
@@ -549,9 +555,22 @@ async def test_set_credential_errors(
             id="no_pin_parameter_bleak",
         ),
         pytest.param(
+            _clear_keycode_without_pin_parameter,
+            {},
+            None,
+            ResultUnknownError(
+                "Front Door: stopped during set_keycode; its result is unknown"
+            ),
+            HomeAssistantError,
+            "communication_error",
+            [call.set_keycode(3, "1234")],
+            {},
+            id="no_pin_parameter_stopped",
+        ),
+        pytest.param(
             _clear_keycode_with_pin_parameter,
             {},
-            KeycodeError("clear_keycode", OperationError.NO_BUFS),
+            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
             None,
             HomeAssistantError,
             "keycode_error",
@@ -562,7 +581,9 @@ async def test_set_credential_errors(
         pytest.param(
             _clear_keycode_with_pin_parameter,
             {},
-            RuntimeError("not running"),
+            NotRunningError(
+                "Front Door: clear_keycode not possible because not running"
+            ),
             None,
             HomeAssistantError,
             "lock_not_running",
@@ -585,7 +606,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {},
             None,
-            RuntimeError("not running"),
+            NotRunningError("Front Door: set_keycode not possible because not running"),
             HomeAssistantError,
             "lock_not_running",
             [call.clear_keycode(3), call.set_keycode(3, "1234")],
@@ -596,7 +617,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
             ServiceValidationError,
             "pin_already_in_use",
             [call.clear_keycode(3), call.set_keycode(3, "1234")],
@@ -607,7 +628,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "apps"},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_TIMEOUT),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
             HomeAssistantError,
             "keycode_timeout",
             [call.clear_keycode(3, "1234"), call.set_keycode(3, "1234")],
@@ -617,8 +638,8 @@ async def test_set_credential_errors(
         pytest.param(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "apps"},
-            KeycodeError("clear_keycode", OperationError.NO_BUFS),
-            KeycodeError("commit_keycode", OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
             ServiceValidationError,
             "pin_already_in_use_slot_unchanged",
             [call.clear_keycode(3, "1234"), call.set_keycode(3, "1234")],
@@ -628,7 +649,9 @@ async def test_set_credential_errors(
         pytest.param(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "apps"},
-            RuntimeError("not running"),
+            NotRunningError(
+                "Front Door: clear_keycode not possible because not running"
+            ),
             None,
             HomeAssistantError,
             "lock_not_running",
@@ -649,9 +672,22 @@ async def test_set_credential_errors(
         ),
         pytest.param(
             _clear_keycode_with_pin_parameter,
+            {"write_sequence": "apps"},
+            ResultUnknownError(
+                "Front Door: stopped during clear_keycode; its result is unknown"
+            ),
+            None,
+            HomeAssistantError,
+            "communication_error",
+            [call.clear_keycode(3, "1234")],
+            {},
+            id="apps_clear_stopped",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_SLOT_IN_USE),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_SLOT_IN_USE),
             HomeAssistantError,
             "keycode_slot_in_use_slot_unchanged",
             [call.set_keycode(3, "1234")],
@@ -662,7 +698,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_NOSPACE),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE),
             HomeAssistantError,
             "keycode_no_space_slot_unchanged",
             [call.set_keycode(3, "1234")],
@@ -673,7 +709,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError("commit_keycode", OperationError.KEYCODE_TIMEOUT),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
             HomeAssistantError,
             "keycode_timeout_slot_unchanged",
             [call.set_keycode(3, "1234")],
@@ -684,7 +720,7 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError("commit_keycode", OperationError.NACK),
+            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.NACK),
             HomeAssistantError,
             "keycode_error",
             [call.set_keycode(3, "1234")],
@@ -695,12 +731,25 @@ async def test_set_credential_errors(
             _clear_keycode_with_pin_parameter,
             {"write_sequence": "no_clear"},
             None,
-            RuntimeError("not running"),
+            NotRunningError("Front Door: set_keycode not possible because not running"),
             HomeAssistantError,
             "lock_not_running",
             [call.set_keycode(3, "1234")],
             GUEST,
             id="no_clear_not_running",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            {"write_sequence": "no_clear"},
+            None,
+            ResultUnknownError(
+                "Front Door: stopped during set_keycode; its result is unknown"
+            ),
+            HomeAssistantError,
+            "communication_error",
+            [call.set_keycode(3, "1234")],
+            {},
+            id="no_clear_stopped",
         ),
         pytest.param(
             _clear_keycode_with_pin_parameter,
@@ -745,6 +794,52 @@ async def test_failed_set_credential_record_handling(
         *writes,
     ]
     assert _stored_pins(hass_storage, entry) == expected
+
+
+@pytest.mark.usefixtures("entry")
+@pytest.mark.parametrize(
+    ("clear_keycode", "options", "translation_key"),
+    [
+        pytest.param(
+            _clear_keycode_without_pin_parameter,
+            {},
+            "keycode_no_space",
+            id="no_pin_parameter",
+        ),
+        pytest.param(
+            _clear_keycode_with_pin_parameter,
+            {"write_sequence": "no_clear"},
+            "keycode_no_space_slot_unchanged",
+            id="no_clear",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(Commands.KEYCODE_SET, id="set"),
+        pytest.param(Commands.KEYCODE_ACCESS, id="access"),
+        pytest.param(Commands.KEYCODE_COMMIT, id="commit"),
+    ],
+)
+async def test_set_step_refusal_names_the_step(
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    command: Commands,
+    translation_key: str,
+) -> None:
+    """A refusal at the Set, Access, or Commit step raises its key, with the step's Commands member name as the step placeholder."""
+    mock_lock.push_lock.set_keycode.side_effect = KeycodeError(
+        command, OperationError.KEYCODE_NOSPACE
+    )
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _call(
+            hass,
+            "set_lock_credential",
+            {"credential_data": "1234", "credential_index": 3},
+        )
+    assert exc_info.value.translation_key == translation_key
+    assert exc_info.value.translation_placeholders == {"step": command.name}
 
 
 @pytest.mark.usefixtures("entry")
@@ -796,7 +891,18 @@ async def test_failed_set_credential_record_handling(
         ),
         pytest.param(EOFError("eof"), "communication_error", id="eof"),
         pytest.param(BrokenPipeError("pipe"), "communication_error", id="broken_pipe"),
-        pytest.param(RuntimeError("not running"), "lock_not_running", id="not_running"),
+        pytest.param(
+            NotRunningError("Front Door: set_keycode not possible because not running"),
+            "lock_not_running",
+            id="not_running",
+        ),
+        pytest.param(
+            ResultUnknownError(
+                "Front Door: stopped during set_keycode; its result is unknown"
+            ),
+            "communication_error",
+            id="stopped",
+        ),
         pytest.param(
             ValueError("Malformed PIN field: 1234ffffff"),
             "invalid_response",
@@ -943,25 +1049,50 @@ async def test_credential_status(hass: HomeAssistant, mock_lock: MockLock) -> No
 
 @pytest.mark.usefixtures("entry")
 @pytest.mark.parametrize(
-    "options", [pytest.param({"status_result": False}, id="status_answer_off")]
+    ("options", "error", "translation_key", "message"),
+    [
+        pytest.param(
+            {"status_result": False},
+            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_TIMEOUT),
+            "keycode_error",
+            "rejected the keypad request",
+            id="status_answer_off_refused",
+        ),
+        pytest.param(
+            {},
+            NotRunningError("Front Door: get_keycode not possible because not running"),
+            "lock_not_running",
+            "The lock connection is not running",
+            id="status_answer_on_not_running",
+        ),
+        pytest.param(
+            {},
+            ResultUnknownError(
+                "Front Door: stopped during get_keycode; its result is unknown"
+            ),
+            "communication_error",
+            "Failed to communicate with the lock",
+            id="status_answer_on_stopped",
+        ),
+    ],
 )
 async def test_credential_status_error(
-    hass: HomeAssistant, mock_lock: MockLock
+    hass: HomeAssistant,
+    mock_lock: MockLock,
+    error: Exception,
+    translation_key: str,
+    message: str,
 ) -> None:
-    """Test a failed status read with the status answer off raises its translated error."""
-    mock_lock.push_lock.get_keycode.side_effect = KeycodeError(
-        "get_keycode", OperationError.KEYCODE_TIMEOUT
-    )
-    with pytest.raises(
-        HomeAssistantError, match="rejected the keypad request"
-    ) as exc_info:
+    """Test a failed status read raises its translated error."""
+    mock_lock.push_lock.get_keycode.side_effect = error
+    with pytest.raises(HomeAssistantError, match=message) as exc_info:
         await _call(
             hass,
             "get_lock_credential_status",
             {"credential_index": 9},
             return_response=True,
         )
-    assert exc_info.value.translation_key == "keycode_error"
+    assert exc_info.value.translation_key == translation_key
 
 
 @pytest.mark.usefixtures("entry")
@@ -1321,11 +1452,24 @@ async def test_cancelled_clear_credential_removes_record(
     ("error", "expected"),
     [
         pytest.param(
-            KeycodeError("clear_keycode", OperationError.KEYCODE_NOSPACE),
+            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
             GUEST,
             id="clear_failed",
         ),
-        pytest.param(RuntimeError("not running"), GUEST, id="not_running"),
+        pytest.param(
+            NotRunningError(
+                "Front Door: clear_keycode not possible because not running"
+            ),
+            GUEST,
+            id="not_running",
+        ),
+        pytest.param(
+            ResultUnknownError(
+                "Front Door: stopped during clear_keycode; its result is unknown"
+            ),
+            {},
+            id="stopped",
+        ),
         pytest.param(BleakError("gone"), {}, id="bleak"),
     ],
 )
@@ -1567,7 +1711,7 @@ async def test_set_and_clear_refuse_the_master_code_slot_inside_the_range(
             id="empty",
         ),
         pytest.param(
-            KeycodeError("get_keycode", OperationError.KEYCODE_NOSPACE),
+            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
             {
                 "credential_exists": None,
                 "name": None,
@@ -1758,12 +1902,30 @@ async def test_set_at_a_kept_slot_writes_when_the_read_answers_empty_or_either_p
             id="other_pin",
         ),
         pytest.param(
-            KeycodeError("get_keycode", OperationError.NACK),
+            KeycodeError(Commands.KEYCODE_GET, OperationError.NACK),
             HomeAssistantError,
             "keycode_error",
-            {"error": str(KeycodeError("get_keycode", OperationError.NACK))},
+            {"error": str(KeycodeError(Commands.KEYCODE_GET, OperationError.NACK))},
             GUEST,
             id="read_refused",
+        ),
+        pytest.param(
+            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
+            HomeAssistantError,
+            "keycode_error",
+            {"error": "KEYCODE_GET failed: KEYCODE_NOSPACE (0x07)"},
+            GUEST,
+            id="read_refused_no_space",
+        ),
+        pytest.param(
+            ResultUnknownError(
+                "Front Door: stopped during get_keycode; its result is unknown"
+            ),
+            HomeAssistantError,
+            "communication_error",
+            None,
+            GUEST,
+            id="read_stopped",
         ),
     ],
 )
@@ -1775,10 +1937,10 @@ async def test_set_at_a_kept_slot_is_refused_after_the_read(
     read: list[str] | Exception,
     exception: type[HomeAssistantError],
     translation_key: str,
-    placeholders: dict[str, str],
+    placeholders: dict[str, str] | None,
     expected: dict[str, dict[str, str | None]],
 ) -> None:
-    """A set at a slot the store holds writes nothing when the read answers another PIN, which drops the record, or is refused, which keeps it."""
+    """A set at a slot the store holds writes nothing when the read answers another PIN, which drops the record, or is refused or fails, which keeps it."""
     await _set_guest(hass)
     mock_lock.push_lock.get_keycode.reset_mock()
     mock_lock.push_lock.set_keycode.reset_mock()
@@ -2116,12 +2278,20 @@ async def test_schedule_frame_follows_the_store_and_precedes_the_event(
             id="unanswered",
         ),
         pytest.param(
-            RuntimeError(
+            NotRunningError(
                 "Front Door: set_keycode_schedule not possible because not running"
             ),
             "lock_not_running",
             "The lock connection is not running",
             id="not_running",
+        ),
+        pytest.param(
+            ResultUnknownError(
+                "Front Door: stopped during set_keycode_schedule; its result is unknown"
+            ),
+            "communication_error",
+            "Failed to communicate with the lock",
+            id="stopped",
         ),
     ],
 )

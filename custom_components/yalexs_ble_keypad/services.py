@@ -8,7 +8,13 @@ from typing import Any
 
 from bleak.exc import BleakError
 import probatio
-from yalexs_ble import KeycodeError, OperationError, YaleXSBLEError
+from yalexs_ble import (
+    Commands,
+    KeycodeError,
+    NotRunningError,
+    OperationError,
+    YaleXSBLEError,
+)
 
 from homeassistant.components.lock import DOMAIN as LOCK_DOMAIN
 from homeassistant.const import CONF_ADDRESS
@@ -50,10 +56,11 @@ from .store import StoredPin
 
 _LOGGER = logging.getLogger(__name__)
 
-# The KeycodeError.command values of the Set, Access, and Commit steps. After a refusal at
-# one, the slot is taken as empty when a Clear succeeded before it and as unchanged when
-# none did.
-_SET_STEPS = frozenset({"set_keycode", "set_keycode_access", "commit_keycode"})
+# After a refusal at one of these steps, the slot is taken as empty when a Clear
+# succeeded before it and as unchanged when none did.
+_SET_STEPS = frozenset(
+    {Commands.KEYCODE_SET, Commands.KEYCODE_ACCESS, Commands.KEYCODE_COMMIT}
+)
 
 _REFUSAL_KEYS: dict[OperationError | int, str] = {
     OperationError.KEYCODE_EXISTING_KEY: "pin_already_in_use",
@@ -76,14 +83,8 @@ def _slot() -> probatio.All:
 def _keycode_slot_unchanged(
     err: BaseException | None, *, set_steps_follow_clear: bool = True
 ) -> bool:
-    """Return if a failed keycode command left the slot as it was.
-
-    That is the case for the RuntimeError the library raises when the PushLock
-    is not running, and for a refusal by the lock, except one at the Set,
-    Access, or Commit step when set_steps_follow_clear says that a Clear
-    succeeded before that step.
-    """
-    return isinstance(err, RuntimeError) or (
+    """Return if a failed keycode command left the slot as it was."""
+    return isinstance(err, NotRunningError) or (
         isinstance(err, KeycodeError)
         and not (set_steps_follow_clear and err.command in _SET_STEPS)
     )
@@ -113,12 +114,17 @@ def _translate_keycode_errors(
                 translation_key=(
                     key if set_steps_follow_clear else f"{key}_slot_unchanged"
                 ),
-                translation_placeholders={"step": err.command},
+                translation_placeholders={"step": err.command.name},
             ) from err
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="keycode_error",
             translation_placeholders={"error": str(err)},
+        ) from err
+    except NotRunningError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="lock_not_running",
         ) from err
     except ValueError as err:
         _LOGGER.debug("Keycode operation failed: %s", type(err).__name__)
@@ -131,11 +137,6 @@ def _translate_keycode_errors(
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="communication_error"
         ) from None
-    except RuntimeError as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="lock_not_running",
-        ) from err
 
 
 @callback
