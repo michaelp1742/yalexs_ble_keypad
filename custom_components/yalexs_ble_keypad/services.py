@@ -57,11 +57,9 @@ from .store import StoredPin
 
 _LOGGER = logging.getLogger(__name__)
 
-# After a refusal at one of these steps, the slot is taken as empty when a Clear
-# succeeded before it and as unchanged when none did.
-_SET_STEPS = frozenset(
-    {Commands.KEYCODE_SET, Commands.KEYCODE_ACCESS, Commands.KEYCODE_COMMIT}
-)
+# A refusal at this step with an error in _REFUSAL_KEYS raises a key whose text says the
+# slot is empty when a Clear succeeded before it, and unchanged when none did.
+_SET_STEPS = frozenset({Commands.KEYCODE_COMMIT})
 
 _REFUSAL_KEYS: dict[OperationError | int, str] = {
     OperationError.KEYCODE_EXISTING_KEY: "pin_already_in_use",
@@ -93,8 +91,8 @@ def _translate_keycode_errors(
     """Translate library errors from keycode operations.
 
     set_steps_follow_clear says whether a Clear succeeded before the Set step.
-    When it is false, a refusal at the Set, Access, or Commit step whose error
-    is in _REFUSAL_KEYS raises its key with _slot_unchanged appended.
+    When it is false, a refusal at the Commit step whose error is in
+    _REFUSAL_KEYS raises its key with _slot_unchanged appended.
     """
     try:
         yield

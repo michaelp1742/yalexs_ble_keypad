@@ -718,23 +718,14 @@ async def test_failed_set_credential_record_handling(
         ),
     ],
 )
-@pytest.mark.parametrize(
-    "command",
-    [
-        pytest.param(Commands.KEYCODE_SET, id="set"),
-        pytest.param(Commands.KEYCODE_ACCESS, id="access"),
-        pytest.param(Commands.KEYCODE_COMMIT, id="commit"),
-    ],
-)
 async def test_set_step_refusal_names_the_step(
     hass: HomeAssistant,
     credentials: Mock,
-    command: Commands,
     translation_key: str,
 ) -> None:
-    """A refusal at the Set, Access, or Commit step raises its key, with the step's Commands member name as the step placeholder."""
+    """A refusal at the Commit step raises its key, with the step's Commands member name as the step placeholder."""
     credentials.set_keycode.side_effect = KeycodeError(
-        command, OperationError.KEYCODE_NOSPACE
+        Commands.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE
     )
     with pytest.raises(HomeAssistantError) as exc_info:
         await _call(
@@ -743,7 +734,7 @@ async def test_set_step_refusal_names_the_step(
             {"credential_data": "1234", "credential_index": 3},
         )
     assert exc_info.value.translation_key == translation_key
-    assert exc_info.value.translation_placeholders == {"step": command.name}
+    assert exc_info.value.translation_placeholders == {"step": "KEYCODE_COMMIT"}
 
 
 @pytest.mark.usefixtures("entry")

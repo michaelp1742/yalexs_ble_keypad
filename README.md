@@ -93,7 +93,7 @@ set:
   `lock_not_running`, and drops it on any other failure. After a Clear that succeeded, the integration takes the slot
   as empty, and every failure of `set_keycode` drops the record, `lock_not_running` included. With no Clear that
   succeeded, under **No Clear** or under **Apps** with a refused Clear, the integration keeps the record when the lock
-  refuses a step of `set_keycode` or the write fails with `lock_not_running`, and drops it on any other failure.
+  refuses the Commit or the write fails with `lock_not_running`, and drops it on any other failure.
 - When the call is cancelled while the Clear or `set_keycode` runs, the integration drops the record.
 
 When the schedule frame fails, the set fails and the slot's record keeps the new PIN, since the lock committed it. A
@@ -177,20 +177,20 @@ These come from the lock or the connection:
 |---|---|
 | `slot_not_empty` | the read before a set found a PIN at a slot where this integration keeps none; nothing is written |
 | `slot_holds_other_pin` | the read before a set found a PIN other than the one this integration keeps at the slot, and other than the PIN being set; nothing is written, and the slot's record is dropped |
-| `pin_already_in_use`, `pin_already_in_use_slot_unchanged` | the lock answered `KEYCODE_EXISTING_KEY` (`0x06`) to the Set, Access, or Commit step of a set |
-| `keycode_no_space`, `keycode_no_space_slot_unchanged` | the lock answered `KEYCODE_NOSPACE` (`0x07`) to the Set, Access, or Commit step of a set |
-| `keycode_timeout`, `keycode_timeout_slot_unchanged` | the lock answered `KEYCODE_TIMEOUT` (`0x08`) to the Set, Access, or Commit step of a set |
-| `keycode_slot_in_use`, `keycode_slot_in_use_slot_unchanged` | the lock answered `KEYCODE_SLOT_IN_USE` (`0x45`) to the Set, Access, or Commit step of a set |
-| `keycode_error` | the lock refused, with any answer, the read before a set, the Clear that starts a set under **Library**, a clear, or a status read with **Status answer** off, or refused the Set, Access, or Commit step of a set with an answer not listed above |
+| `pin_already_in_use`, `pin_already_in_use_slot_unchanged` | the lock answered `KEYCODE_EXISTING_KEY` (`0x06`) to the Commit step of a set |
+| `keycode_no_space`, `keycode_no_space_slot_unchanged` | the lock answered `KEYCODE_NOSPACE` (`0x07`) to the Commit step of a set |
+| `keycode_timeout`, `keycode_timeout_slot_unchanged` | the lock answered `KEYCODE_TIMEOUT` (`0x08`) to the Commit step of a set |
+| `keycode_slot_in_use`, `keycode_slot_in_use_slot_unchanged` | the lock answered `KEYCODE_SLOT_IN_USE` (`0x45`) to the Commit step of a set |
+| `keycode_error` | the lock refused, with any answer, the read before a set, the Clear that starts a set under **Library**, a clear, or a status read with **Status answer** off, or refused the Commit step of a set with an answer not listed above |
 | `schedule_frame_unanswered` | the lock committed the PIN and did not answer the per-user schedule frame that follows; the slot's record keeps the new PIN |
 | `communication_error` | the lock did not answer a command other than the schedule frame, the connection failed, or Yale Access Bluetooth's connection to the lock stopped during a command |
 | `invalid_response` | the lock's answer to a read of a slot held no valid PIN |
 | `lock_not_running` | Yale Access Bluetooth's connection to the lock was not running when the integration was to send a command, so that command was not sent |
 
-Each of the four refusals of the Set, Access, or Commit step has two keys. The first key is raised after a Clear that
-succeeded in that set, and its text says that the slot was cleared and is now empty. The key ending `_slot_unchanged`
-is raised when no Clear succeeded in that set, under **No Clear** or under **Apps** with a refused Clear, and its text
-says that the slot holds what it held.
+Each of the four refusals of the Commit step has two keys. The first key is raised after a Clear that succeeded in that
+set, and its text says that the slot was cleared and is now empty. The key ending `_slot_unchanged` is raised when no
+Clear succeeded in that set, under **No Clear** or under **Apps** with a refused Clear, and its text says that the slot
+holds what it held.
 
 `no_keypad` and `slot_in_use` come only with the lock's cloud record. `master_code_slot` comes only where the record's
 `masterPinSlot` is inside the slot range in use. Without the record or its capabilities, the master code's slot, 65518,
