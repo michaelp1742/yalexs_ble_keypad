@@ -187,9 +187,9 @@ These come from the lock or the connection:
 | `keycode_slot_in_use`, `keycode_slot_in_use_slot_unchanged` | the lock answered `KEYCODE_SLOT_IN_USE` (`0x45`) to the Set, Access, or Commit step of a set |
 | `keycode_error` | the lock refused, with any answer, the read before a set, the Clear that starts a set under **Library**, a clear, or a status read with **Status answer** off, or refused the Set, Access, or Commit step of a set with an answer not listed above |
 | `schedule_frame_unanswered` | the lock committed the PIN and did not answer the per-user schedule frame that follows; the slot's record keeps the new PIN |
-| `communication_error` | the lock did not answer a command other than the schedule frame, or the connection failed |
+| `communication_error` | the lock did not answer a command other than the schedule frame, the connection failed, or Yale Access Bluetooth's connection to the lock stopped during a command |
 | `invalid_response` | the lock's answer to a read of a slot held no valid PIN |
-| `lock_not_running` | Yale Access Bluetooth's connection to the lock is not running, or was stopped while the command was in flight |
+| `lock_not_running` | Yale Access Bluetooth's connection to the lock was not running when the integration was to send a command, so that command was not sent |
 
 Each of the four refusals of the Set, Access, or Commit step has two keys. The first key is raised after a Clear that
 succeeded in that set, and its text says that the slot was cleared and is now empty. The key ending `_slot_unchanged`
@@ -235,20 +235,24 @@ integration's page. A set whose schedule frame failed logs no such line.
 
 - Home Assistant 2026.10.0 or later.
 - The Yale Access Bluetooth integration, set up for the lock.
-- yalexs-ble from [Yale-Libs/yalexs-ble#424](https://github.com/Yale-Libs/yalexs-ble/pull/424) on, or a release that
-  contains it. This integration imports `KeycodeError` and `OperationError` from `yalexs_ble` and calls the lock's
-  `get_keycode`, `set_keycode`, and `clear_keycode`. The yalexs-ble that Home Assistant 2026.10 installs, 4.0.1, has
-  none of them, and the one that Home Assistant 2026.11 installs, 4.1.2, has no `OperationError` in `yalexs_ble`. With
-  either, Home Assistant cannot load this integration and logs an `ImportError`.
-- yalexs-ble from #424 requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography 50.0.2.
+- A yalexs-ble with `NotRunningError` and `ResultUnknownError`, the typed errors of
+  [Yale-Libs/yalexs-ble#449](https://github.com/Yale-Libs/yalexs-ble/pull/449), and with the keycode changes that set
+  `KeycodeError.command` to the `Commands` member of the refused frame and export `Commands` from `yalexs_ble`. No
+  yalexs-ble release has either. This integration imports `Commands`, `KeycodeError`, `NotRunningError`, and
+  `OperationError` from `yalexs_ble` and calls the lock's `get_keycode`, `set_keycode`, and `clear_keycode`. The
+  yalexs-ble that Home Assistant 2026.10 installs, 4.0.1, has none of these four, and the one that Home Assistant
+  2026.11 installs, 4.1.2, has only `KeycodeError` of them. With either, or with any other yalexs-ble that has no
+  `Commands` or no `NotRunningError` in `yalexs_ble`, Home Assistant cannot load this integration and logs an
+  `ImportError`.
+- That yalexs-ble requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography 50.0.2.
   Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
 - For **Write sequence** at **Apps** or **No Clear**, a yalexs-ble whose `clear_keycode` has a `pin` parameter, and for
-  **Per-user schedule frame**, a yalexs-ble whose `PushLock` has `set_keycode_schedule`. yalexs-ble's branch
-  `field/keycode-contract-c4` has both, and is not released and not in a pull request. On that branch `set_keycode`
-  sends no Clear. The integration takes a `clear_keycode` with a `pin` parameter to mean a `set_keycode` that sends no
-  Clear, and under **Library** then calls `clear_keycode(slot)` before `set_keycode`, so the lock receives the same
-  frames under **Library** on either yalexs-ble. At each setup the integration reads whether the lock's `PushLock` has
-  each of the two. When an option's value needs one that it lacks, the integration logs a warning, such as
+  **Per-user schedule frame**, a yalexs-ble whose `PushLock` has `set_keycode_schedule`. The yalexs-ble with the
+  keycode changes above has both, and its `set_keycode` sends no Clear. The integration takes a `clear_keycode` with a
+  `pin` parameter to mean a `set_keycode` that sends no Clear, and under **Library** then calls `clear_keycode(slot)`
+  before `set_keycode`, so the lock receives the same frames under **Library** whether or not `clear_keycode` has a
+  `pin` parameter. At each setup the integration reads whether the lock's `PushLock` has each of the two. When an
+  option's value needs one that it lacks, the integration logs a warning, such as
   `Front Door: The write_sequence option apps needs a PushLock.clear_keycode with a pin parameter, which this yalexs-ble does not have; the entry runs with the value library`,
   and the entry runs with **Write sequence** at **Library**, or with **Per-user schedule frame** off. The schedule
   frame also needs `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items below; without
