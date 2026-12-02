@@ -31,14 +31,10 @@ def async_record_name(
             | CodeDeleted(slot=slot)
             | CodeAddedv2(slot=slot)
             | CodeDeletedv2(slot=slot)
-        ):
-            pass
-        case CredentialOperation(
-            credential_type=LockCred.PIN, credential_error=None, slot=slot
-        ):
-            pass
-        case (
-            CredentialAdded(credential_type=LockCred.PIN, slot=slot)
+            | CredentialOperation(
+                credential_type=LockCred.PIN, credential_error=None, slot=slot
+            )
+            | CredentialAdded(credential_type=LockCred.PIN, slot=slot)
             | CredentialDeleted(credential_type=LockCred.PIN, slot=slot)
         ):
             pass
