@@ -59,11 +59,13 @@ def _credential(
     )
 
 
-async def _set_up_stored_pin(
+@pytest.fixture
+async def stored_pin(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],
     config_entry: MockConfigEntry,
 ) -> None:
+    """Set up the keypad entry with a PIN named Michael kept at slot 1."""
     hass_storage[f"yalexs_ble_keypad.{config_entry.entry_id}.pins"] = {
         "version": 1,
         "minor_version": 1,
@@ -73,7 +75,7 @@ async def _set_up_stored_pin(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
 
 
-@pytest.mark.usefixtures("owner_entry")
+@pytest.mark.usefixtures("owner_entry", "stored_pin")
 @pytest.mark.parametrize(
     "record",
     [
@@ -99,17 +101,13 @@ async def _set_up_stored_pin(
 )
 async def test_record_name_is_the_stored_pin_name(
     hass: HomeAssistant,
-    hass_storage: dict[str, Any],
-    config_entry: MockConfigEntry,
     record: LogRecord,
 ) -> None:
     """A record of a PIN slot is named by the PIN this integration keeps there."""
-    await _set_up_stored_pin(hass, hass_storage, config_entry)
-
     assert async_record_name(hass, ADDRESS, record) == "Michael"
 
 
-@pytest.mark.usefixtures("owner_entry")
+@pytest.mark.usefixtures("owner_entry", "stored_pin")
 @pytest.mark.parametrize(
     ("address", "record"),
     [
@@ -156,12 +154,8 @@ async def test_record_name_is_the_stored_pin_name(
 )
 async def test_record_name_is_none_without_a_kept_pin(
     hass: HomeAssistant,
-    hass_storage: dict[str, Any],
-    config_entry: MockConfigEntry,
     address: str,
     record: LogRecord,
 ) -> None:
     """A record this integration does not match, or a slot it keeps no PIN at, has no name."""
-    await _set_up_stored_pin(hass, hass_storage, config_entry)
-
     assert async_record_name(hass, address, record) is None
