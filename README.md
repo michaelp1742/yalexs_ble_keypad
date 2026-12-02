@@ -34,8 +34,11 @@ The action form takes a slot from 0 to 65535, and each action refuses a slot out
 is sent to the lock, the master code's slot included when it is outside the range. What each rule needs is under
 [Requirements](#requirements).
 
-With [Yale Access Bluetooth Activity](https://github.com/michaelp1742/yalexs_ble_activity) installed, its events for a
-slot whose PIN this integration keeps hold the name stored with that PIN, and no name when the set gave none.
+With [Yale Access Bluetooth Activity](https://github.com/michaelp1742/yalexs_ble_activity) 0.2.0 or later installed, its
+events of a code's use, addition, or deletion, of a PIN entry the lock accepted, and of a PIN added or deleted, at a
+slot whose PIN this integration keeps, hold the name stored with that PIN, and no name when the set gave none. An
+earlier release of Yale Access Bluetooth Activity asks for `async_credential_name`, which this integration no longer
+has, so its events hold no name.
 
 ### Set lock credential
 
@@ -236,6 +239,9 @@ integration's page. A set whose schedule frame failed logs no such line.
   Assistant then takes the installed version. With a yalexs-ble that lacks a name this integration or
   `yalexs-ble-credentials` imports from it, such as `Commands`, `NotRunningError`, or `LeasedLock`, Home Assistant
   cannot load this integration and logs an `ImportError`.
+- `yalexs-ble-activity-log`, for the names of PINs in Yale Access Bluetooth Activity's events. `yalexs-ble-activity-log`
+  is not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
+  Assistant then takes the installed version.
 - The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography
   50.0.2. Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
 - For **Per-user schedule frame**, `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items
@@ -370,5 +376,5 @@ uv pip install -r requirements_test.txt
 .venv/bin/pre-commit run --all-files
 ```
 
-`requirements_test.txt` installs yalexs-ble, yalexs-ble-credentials, and yalexs from local clones at fixed commits, so
-it resolves only on a machine that has those clones.
+`requirements_test.txt` installs yalexs-ble, yalexs-ble-credentials, yalexs-ble-activity-log, and yalexs from local
+clones at fixed commits, so it resolves only on a machine that has those clones.

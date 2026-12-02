@@ -1,10 +1,13 @@
 pytest-homeassistant-custom-component==0.13.375
 # Installs yalexs-ble's local-test-build branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
-yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@8ca5ac1f590f195443476b8739bdca419f61e0d1
+yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@f3890133c346255b6de9ff9ff686b369835f7d0d
 # Installs yalexs-ble-credentials' main branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
 yalexs-ble-credentials @ git+file:///home/michael/projects/home-assistant/yalexs-ble-credentials@c5eee9c10a4a25aaebbd82e66efc7c59cd7c279f
+# Installs yalexs-ble-activity-log's main branch at this commit from the local
+# clone, so the requirement resolves only on this machine.
+yalexs-ble-activity-log @ git+file:///home/michael/projects/home-assistant/yalexs-ble-activity-log@c45b551187a251f7ef642fc477c7468b3dbb7699
 # Installs the bridgeless yalexs release-candidate branch at this commit from the
 # local worktree, so the requirement resolves only on this machine.
 yalexs @ git+file:///home/michael/projects/home-assistant/yale-libs/yalexs-bridgeless@dcbb2c929b16d47e985c8f0bd9d81d29160cfe47

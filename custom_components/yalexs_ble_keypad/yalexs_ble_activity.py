@@ -1,6 +1,17 @@
-"""The yalexs_ble_activity platform: the names of the PINs this integration keeps, for Yale Access Bluetooth Activity's events."""
+"""The yalexs_ble_activity platform: the names of the PINs this integration keeps, for the records it matches."""
 
-from yalexs_ble import LockCred
+from yalexs_ble_activity_log import (
+    CodeAdded,
+    CodeAddedv2,
+    CodeDeleted,
+    CodeDeletedv2,
+    CodeOperation,
+    CredentialAdded,
+    CredentialDeleted,
+    CredentialOperation,
+    LockCred,
+    LogRecord,
+)
 
 from homeassistant.core import HomeAssistant, callback
 
@@ -9,12 +20,30 @@ from .models import YaleXSBLEKeypadData
 
 
 @callback
-def async_credential_name(
-    hass: HomeAssistant, address: str, credential_type: LockCred, slot: int
+def async_record_name(
+    hass: HomeAssistant, address: str, record: LogRecord
 ) -> str | None:
-    """Return the name of the credential at slot on the lock at address, or None."""
-    if credential_type is not LockCred.PIN:
-        return None
+    """Return the name of the PIN this integration keeps at the record's slot on the lock at address, or None."""
+    match record:
+        case (
+            CodeOperation(slot=slot)
+            | CodeAdded(slot=slot)
+            | CodeDeleted(slot=slot)
+            | CodeAddedv2(slot=slot)
+            | CodeDeletedv2(slot=slot)
+        ):
+            pass
+        case CredentialOperation(
+            credential_type=LockCred.PIN, credential_error=None, slot=slot
+        ):
+            pass
+        case (
+            CredentialAdded(credential_type=LockCred.PIN, slot=slot)
+            | CredentialDeleted(credential_type=LockCred.PIN, slot=slot)
+        ):
+            pass
+        case _:
+            return None
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         data: YaleXSBLEKeypadData = entry.runtime_data
         if data.address == address:
