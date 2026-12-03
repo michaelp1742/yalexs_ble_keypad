@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from yalexs_ble import DoorStatus, LockStatus
 from yalexs_ble_activity_log import (
     CodeAdded,
     CodeAddedv2,
@@ -14,8 +13,10 @@ from yalexs_ble_activity_log import (
     CredentialAdded,
     CredentialDeleted,
     CredentialOperation,
+    DoorStatus,
     LockCred,
     LockOperation,
+    LockStatus,
     LogRecord,
     OpCode,
 )

@@ -7,7 +7,7 @@ yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@f389013
 yalexs-ble-credentials @ git+file:///home/michael/projects/home-assistant/yalexs-ble-credentials@c5eee9c10a4a25aaebbd82e66efc7c59cd7c279f
 # Installs yalexs-ble-activity-log's main branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
-yalexs-ble-activity-log @ git+file:///home/michael/projects/home-assistant/yalexs-ble-activity-log@c45b551187a251f7ef642fc477c7468b3dbb7699
+yalexs-ble-activity-log @ git+file:///home/michael/projects/home-assistant/yalexs-ble-activity-log@758cc8cce51c4abb339fb5d16fb1fb39e266ade5
 # Installs the bridgeless yalexs release-candidate branch at this commit from the
 # local worktree, so the requirement resolves only on this machine.
 yalexs @ git+file:///home/michael/projects/home-assistant/yale-libs/yalexs-bridgeless@dcbb2c929b16d47e985c8f0bd9d81d29160cfe47
