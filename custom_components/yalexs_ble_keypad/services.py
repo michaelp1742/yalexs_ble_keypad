@@ -250,6 +250,15 @@ def _cloud_pin_at(slot: int, cloud_pins: tuple[CloudPin, ...]) -> str | None:
     )
 
 
+def _held_pin(read: str | None) -> str | None:
+    """Return the PIN a slot read holds; None for an empty slot.
+
+    A Smart Code Handle answers a read of a slot never written with a PIN field
+    of seven 0x00, which get_keycode returns as fourteen zeros.
+    """
+    return None if read == "00000000000000" else read
+
+
 @callback
 def _async_record_programming(
     entry: YaleXSBLEKeypadConfigEntry,
@@ -346,7 +355,7 @@ async def _async_set_credential(
             translation_placeholders={"slot": str(slot)},
         )
     with _translate_keycode_errors():
-        held = await get_keycode(entry.runtime_data.lock, slot)
+        held = _held_pin(await get_keycode(entry.runtime_data.lock, slot))
     if (kept := pins.get(slot)) is None:
         if held is not None:
             raise ServiceValidationError(
@@ -438,7 +447,7 @@ async def _async_credential_status(
     if entry_options(entry)[CONF_STATUS_RESULT]:
         return await _async_slot_result(entry, slot)
     with _translate_keycode_errors():
-        exists = await get_keycode(entry.runtime_data.lock, slot) is not None
+        exists = _held_pin(await get_keycode(entry.runtime_data.lock, slot)) is not None
     stored = entry.runtime_data.pins.get(slot) if exists else None
     return {
         "credential_exists": exists,
@@ -457,7 +466,7 @@ async def _async_slot_result(
     pin: str | None = None
     with _translate_keycode_errors():
         try:
-            pin = await get_keycode(entry.runtime_data.lock, slot)
+            pin = _held_pin(await get_keycode(entry.runtime_data.lock, slot))
         except KeycodeError as err:
             result = (
                 err.error.name

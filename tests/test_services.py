@@ -942,6 +942,15 @@ async def test_credential_status(hass: HomeAssistant, credentials: Mock) -> None
         return_response=True,
     )
     assert response == {ENTITY_ID: {"credential_exists": False, "name": None}}
+
+    credentials.get_keycode.return_value = "00000000000000"
+    response = await _call(
+        hass,
+        "get_lock_credential_status",
+        {"credential_index": 9},
+        return_response=True,
+    )
+    assert response == {ENTITY_ID: {"credential_exists": False, "name": None}}
     assert hass.states.get(EVENT_ENTITY_ID) == event_state
 
 
@@ -1609,6 +1618,16 @@ async def test_set_and_clear_refuse_the_master_code_slot_inside_the_range(
             id="empty",
         ),
         pytest.param(
+            ["00000000000000"],
+            {
+                "credential_exists": False,
+                "name": None,
+                "result": "empty",
+                "pin": None,
+            },
+            id="unwritten_handle_slot",
+        ),
+        pytest.param(
             KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
             {
                 "credential_exists": None,
@@ -1734,6 +1753,30 @@ async def test_set_refuses_a_slot_that_holds_a_pin(
         )
     ],
 )
+async def test_set_writes_at_an_unkept_slot_that_reads_fourteen_zeros(
+    hass: HomeAssistant, credentials: Mock
+) -> None:
+    """A set at a slot the store does not hold is written when the lock answers fourteen zeros, as a Smart Code Handle answers a slot never written, on an entry that stored occupancy_cloud_pins and occupancy_read off."""
+    credentials.get_keycode.return_value = "00000000000000"
+
+    await _call(
+        hass,
+        "set_lock_credential",
+        {"credential_data": "1234", "credential_index": 12},
+    )
+    credentials.get_keycode.assert_awaited_once_with(PUSH_LOCK, 12)
+    credentials.set_keycode.assert_awaited_once_with(PUSH_LOCK, 12, "1234")
+
+
+@pytest.mark.usefixtures("entry")
+@pytest.mark.parametrize(
+    "options",
+    [
+        pytest.param(
+            {"occupancy_cloud_pins": False, "occupancy_read": False}, id="stored_off"
+        )
+    ],
+)
 async def test_set_reads_the_slot_before_each_write(
     hass: HomeAssistant, credentials: Mock
 ) -> None:
@@ -1761,6 +1804,7 @@ async def test_set_reads_the_slot_before_each_write(
         pytest.param(None, id="empty"),
         pytest.param("4321", id="kept_pin"),
         pytest.param("8765", id="pin_being_set"),
+        pytest.param("00000000000000", id="unwritten_handle_slot"),
     ],
 )
 async def test_set_at_a_kept_slot_writes_when_the_read_answers_empty_or_either_pin(

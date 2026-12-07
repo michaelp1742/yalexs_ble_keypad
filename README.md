@@ -60,14 +60,17 @@ Before anything is sent to the lock, the action refuses:
 - a slot that any entry of the `pins` block of the lock's cloud record holds, whatever the entry's state
   (`slot_in_use`).
 
-The action then reads the slot from the lock with yalexs-ble-credentials' `get_keycode`. At a slot for which this
-integration keeps no PIN, it refuses the set with `slot_not_empty` when the lock answers that the slot holds a PIN. This
-finds a PIN the record does not show, such as one added in the Yale Home app since Yale Home last fetched the record. At
-a slot for which this integration keeps a PIN, the set goes on when the slot is empty, holds that PIN, or holds the PIN
-being set, so a set replaces that PIN in place, and a set retried after one that stopped partway is not refused for its
-own PIN. When the slot holds any other PIN, the action refuses the set with `slot_holds_other_pin` and drops the slot's
-record, since the slot no longer holds the PIN this integration wrote. A read that fails fails the set, nothing is
-written, and the slot's record stays as it was.
+The action then reads the slot from the lock with yalexs-ble-credentials' `get_keycode`. This integration takes the slot
+as empty when `get_keycode` returns `None` or `"00000000000000"`. A Smart Code Handle tested answers a read of a slot
+never written with seven `0x00`, which `get_keycode` returns as `"00000000000000"`. A slot that holds a PIN of fourteen
+zeros reads the same, so a set there writes over that PIN, and the status action reports that slot as empty. At a slot
+for which this integration keeps no PIN, it refuses the set with `slot_not_empty` when the lock answers that the slot
+holds a PIN. This finds a PIN the record does not show, such as one added in the Yale Home app since Yale Home last
+fetched the record. At a slot for which this integration keeps a PIN, the set goes on when the slot is empty, holds that
+PIN, or holds the PIN being set, so a set replaces that PIN in place, and a set retried after one that stopped partway
+is not refused for its own PIN. When the slot holds any other PIN, the action refuses the set with
+`slot_holds_other_pin` and drops the slot's record, since the slot no longer holds the PIN this integration wrote. A
+read that fails fails the set, nothing is written, and the slot's record stays as it was.
 
 The action then writes the PIN, valid at all times, with yalexs-ble-credentials' `set_keycode`. Whether it calls
 `clear_keycode` before it, and the frames the calls send, follow [**Write sequence**](#the-options). Each call takes the
