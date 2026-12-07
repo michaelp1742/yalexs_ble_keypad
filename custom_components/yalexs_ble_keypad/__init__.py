@@ -44,7 +44,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: YaleXSBLEKeypadConfigEntry
-) -> bool:
+) -> None:
     """Set up the entry on the PushLock of core's loaded entry for the lock."""
     address = entry.data[CONF_ADDRESS]
     if (owner := async_loaded_owners(hass).get(address)) is None:
@@ -79,14 +79,13 @@ async def async_setup_entry(
 
     entry.async_on_unload(owner.async_on_state_change(_async_owner_changed))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    return True
 
 
 async def async_unload_entry(
     hass: HomeAssistant, entry: YaleXSBLEKeypadConfigEntry
-) -> bool:
+) -> None:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
 async def async_remove_entry(
