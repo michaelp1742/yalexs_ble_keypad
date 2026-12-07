@@ -4,7 +4,7 @@ pytest-homeassistant==2026.12.0
 yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@00476a8dd3bcf0c694c3d435b50006df37974880
 # Installs yalexs-ble-credentials' main branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
-yalexs-ble-credentials @ git+file:///home/michael/projects/home-assistant/yalexs-ble-credentials@c5eee9c10a4a25aaebbd82e66efc7c59cd7c279f
+yalexs-ble-credentials @ git+file:///home/michael/projects/home-assistant/yalexs-ble-credentials@b0a73ae01a403a27f3a26ef5004cbcb67c293635
 # Installs yalexs-ble-activity-log's main branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
 yalexs-ble-activity-log @ git+file:///home/michael/projects/home-assistant/yalexs-ble-activity-log@758cc8cce51c4abb339fb5d16fb1fb39e266ade5

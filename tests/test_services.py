@@ -12,10 +12,10 @@ from bleak_retry_connector import BleakNotFoundError, BleakOutOfConnectionSlotsE
 import probatio
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, MockUser, async_capture_events
-from yalexs_ble import Commands, NotRunningError, ResultUnknownError, YaleXSBLEError
+from yalexs_ble import NotRunningError, ResultUnknownError, YaleXSBLEError
 from yalexs_ble.const import OperationError
 from yalexs_ble.session import ResponseError
-from yalexs_ble_credentials import KeycodeError
+from yalexs_ble_credentials import KeycodeCommand, KeycodeError
 
 from custom_components.yalexs_ble_keypad.const import DOMAIN, OWNER_DOMAIN
 from custom_components.yalexs_ble_keypad.store import PinStore
@@ -176,7 +176,7 @@ def _call(
         ),
         pytest.param(
             {"write_sequence": "apps"},
-            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
+            KeycodeError(KeycodeCommand.KEYCODE_CLEAR, OperationError.NO_BUFS),
             [
                 call.clear_keycode(PUSH_LOCK, 12, "1234"),
                 call.set_keycode(PUSH_LOCK, 12, "1234"),
@@ -391,13 +391,15 @@ async def test_set_credential_rejects_slot_and_type_before_the_lock(
     ("error", "exception", "message"),
     [
         pytest.param(
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(
+                KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY
+            ),
             ServiceValidationError,
             "already exists on the lock",
             id="existing_key",
         ),
         pytest.param(
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.NACK),
+            KeycodeError(KeycodeCommand.KEYCODE_COMMIT, OperationError.NACK),
             HomeAssistantError,
             "rejected the keypad request",
             id="keycode_error",
@@ -450,7 +452,7 @@ async def test_set_credential_errors(
     [
         pytest.param(
             {},
-            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
+            KeycodeError(KeycodeCommand.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
             None,
             HomeAssistantError,
             "keycode_error",
@@ -482,7 +484,7 @@ async def test_set_credential_errors(
         ),
         pytest.param(
             {},
-            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
+            KeycodeError(KeycodeCommand.KEYCODE_CLEAR, OperationError.NO_BUFS),
             None,
             HomeAssistantError,
             "keycode_error",
@@ -525,7 +527,9 @@ async def test_set_credential_errors(
         pytest.param(
             {},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(
+                KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY
+            ),
             ServiceValidationError,
             "pin_already_in_use",
             [call.clear_keycode(PUSH_LOCK, 3), call.set_keycode(PUSH_LOCK, 3, "1234")],
@@ -535,7 +539,7 @@ async def test_set_credential_errors(
         pytest.param(
             {"write_sequence": "apps"},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
+            KeycodeError(KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
             HomeAssistantError,
             "keycode_timeout",
             [
@@ -547,8 +551,10 @@ async def test_set_credential_errors(
         ),
         pytest.param(
             {"write_sequence": "apps"},
-            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.NO_BUFS),
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY),
+            KeycodeError(KeycodeCommand.KEYCODE_CLEAR, OperationError.NO_BUFS),
+            KeycodeError(
+                KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_EXISTING_KEY
+            ),
             ServiceValidationError,
             "pin_already_in_use_slot_unchanged",
             [
@@ -595,7 +601,9 @@ async def test_set_credential_errors(
         pytest.param(
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_SLOT_IN_USE),
+            KeycodeError(
+                KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_SLOT_IN_USE
+            ),
             HomeAssistantError,
             "keycode_slot_in_use_slot_unchanged",
             [call.set_keycode(PUSH_LOCK, 3, "1234")],
@@ -605,7 +613,7 @@ async def test_set_credential_errors(
         pytest.param(
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE),
+            KeycodeError(KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE),
             HomeAssistantError,
             "keycode_no_space_slot_unchanged",
             [call.set_keycode(PUSH_LOCK, 3, "1234")],
@@ -615,7 +623,7 @@ async def test_set_credential_errors(
         pytest.param(
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
+            KeycodeError(KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_TIMEOUT),
             HomeAssistantError,
             "keycode_timeout_slot_unchanged",
             [call.set_keycode(PUSH_LOCK, 3, "1234")],
@@ -625,7 +633,7 @@ async def test_set_credential_errors(
         pytest.param(
             {"write_sequence": "no_clear"},
             None,
-            KeycodeError(Commands.KEYCODE_COMMIT, OperationError.NACK),
+            KeycodeError(KeycodeCommand.KEYCODE_COMMIT, OperationError.NACK),
             HomeAssistantError,
             "keycode_error",
             [call.set_keycode(PUSH_LOCK, 3, "1234")],
@@ -719,9 +727,9 @@ async def test_set_step_refusal_names_the_step(
     credentials: Mock,
     translation_key: str,
 ) -> None:
-    """A refusal at the Commit step raises its key, with the step's Commands member name as the step placeholder."""
+    """A refusal at the Commit step raises its key, with the step's KeycodeCommand member name as the step placeholder."""
     credentials.set_keycode.side_effect = KeycodeError(
-        Commands.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE
+        KeycodeCommand.KEYCODE_COMMIT, OperationError.KEYCODE_NOSPACE
     )
     with pytest.raises(HomeAssistantError) as exc_info:
         await _call(
@@ -956,7 +964,7 @@ async def test_credential_status(hass: HomeAssistant, credentials: Mock) -> None
     [
         pytest.param(
             {"status_result": False},
-            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_TIMEOUT),
+            KeycodeError(KeycodeCommand.KEYCODE_GET, OperationError.KEYCODE_TIMEOUT),
             "keycode_error",
             "rejected the keypad request",
             id="status_answer_off_refused",
@@ -1355,7 +1363,7 @@ async def test_cancelled_clear_credential_removes_record(
     ("error", "expected"),
     [
         pytest.param(
-            KeycodeError(Commands.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
+            KeycodeError(KeycodeCommand.KEYCODE_CLEAR, OperationError.KEYCODE_NOSPACE),
             GUEST,
             id="clear_failed",
         ),
@@ -1624,7 +1632,7 @@ async def test_set_and_clear_refuse_the_master_code_slot_inside_the_range(
             id="unwritten_handle_slot",
         ),
         pytest.param(
-            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
+            KeycodeError(KeycodeCommand.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
             {
                 "credential_exists": None,
                 "name": None,
@@ -1840,15 +1848,19 @@ async def test_set_at_a_kept_slot_writes_when_the_read_answers_empty_or_either_p
             id="other_pin",
         ),
         pytest.param(
-            KeycodeError(Commands.KEYCODE_GET, OperationError.NACK),
+            KeycodeError(KeycodeCommand.KEYCODE_GET, OperationError.NACK),
             HomeAssistantError,
             "keycode_error",
-            {"error": str(KeycodeError(Commands.KEYCODE_GET, OperationError.NACK))},
+            {
+                "error": str(
+                    KeycodeError(KeycodeCommand.KEYCODE_GET, OperationError.NACK)
+                )
+            },
             GUEST,
             id="read_refused",
         ),
         pytest.param(
-            KeycodeError(Commands.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
+            KeycodeError(KeycodeCommand.KEYCODE_GET, OperationError.KEYCODE_NOSPACE),
             HomeAssistantError,
             "keycode_error",
             {"error": "KEYCODE_GET failed: KEYCODE_NOSPACE (0x07)"},

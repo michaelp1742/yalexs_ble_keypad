@@ -8,8 +8,9 @@ from typing import Any
 
 from bleak.exc import BleakError
 import probatio
-from yalexs_ble import Commands, NotRunningError, OperationError, YaleXSBLEError
+from yalexs_ble import NotRunningError, OperationError, YaleXSBLEError
 from yalexs_ble_credentials import (
+    KeycodeCommand,
     KeycodeError,
     clear_keycode,
     get_keycode,
@@ -59,7 +60,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # A refusal at this step with an error in _REFUSAL_KEYS raises a key whose text says the
 # slot is empty when a Clear succeeded before it, and unchanged when none did.
-_SET_STEPS = frozenset({Commands.KEYCODE_COMMIT})
+_SET_STEPS = frozenset({KeycodeCommand.KEYCODE_COMMIT})
 
 _REFUSAL_KEYS: dict[OperationError | int, str] = {
     OperationError.KEYCODE_EXISTING_KEY: "pin_already_in_use",

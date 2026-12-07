@@ -238,10 +238,10 @@ integration's page. A set whose schedule frame failed logs no such line.
 - Home Assistant 2026.11.0 or later. The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later, and
   Home Assistant 2026.10 pins cryptography 50.0.1.
 - The Yale Access Bluetooth integration, set up for the lock.
-- `yalexs-ble-credentials`, and the yalexs-ble it needs, one with `PushLock.lease_lock()`. `yalexs-ble-credentials` is
-  not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
-  Assistant then takes the installed version. With a yalexs-ble that lacks a name this integration or
-  `yalexs-ble-credentials` imports from it, such as `Commands`, `NotRunningError`, or `LeasedLock`, Home Assistant
+- `yalexs-ble-credentials` 0.2.0 or later, and the yalexs-ble it needs, one with `PushLock.lease_lock()`.
+  `yalexs-ble-credentials` is not on PyPI, so it is installed by hand first, in the Python environment that Home
+  Assistant runs in, and Home Assistant then takes the installed version. With a yalexs-ble that lacks a name this
+  integration or `yalexs-ble-credentials` imports from it, such as `NotRunningError` or `LeasedLock`, Home Assistant
   cannot load this integration and logs an `ImportError`.
 - `yalexs-ble-activity-log`, for the names of PINs in Yale Access Bluetooth Activity's events. `yalexs-ble-activity-log`
   is not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
