@@ -235,7 +235,8 @@ integration's page. A set whose schedule frame failed logs no such line.
 
 ## Requirements
 
-- Home Assistant 2026.10.0 or later.
+- Home Assistant 2026.11.0 or later. The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later, and
+  Home Assistant 2026.10 pins cryptography 50.0.1.
 - The Yale Access Bluetooth integration, set up for the lock.
 - `yalexs-ble-credentials`, and the yalexs-ble it needs, one with `PushLock.lease_lock()`. `yalexs-ble-credentials` is
   not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
@@ -245,8 +246,6 @@ integration's page. A set whose schedule frame failed logs no such line.
 - `yalexs-ble-activity-log`, for the names of PINs in Yale Access Bluetooth Activity's events. `yalexs-ble-activity-log`
   is not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
   Assistant then takes the installed version.
-- The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later. Home Assistant 2026.11 pins cryptography
-  50.0.2. Home Assistant 2026.10 pins cryptography 50.0.1, so on 2026.10 no cryptography version meets both.
 - For **Per-user schedule frame**, `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items
   below. Without it a set sends no schedule frame, and nothing says so.
 - For every check that reads the lock's cloud record, the Yale Home integration, set up for the account that holds the
