@@ -4,10 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed_exact,
-)
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed_exact
 from yalexs.lock import Lock, LockDetail
 
 from custom_components.yalexs_ble_keypad.const import CLOUD_DOMAIN, OWNER_DOMAIN

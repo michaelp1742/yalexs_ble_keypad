@@ -2,6 +2,8 @@
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
 
 [tool.coverage.run]
 branch = true
@@ -12,10 +14,6 @@ exclude_lines = [
   "pragma: no cover",
   "if TYPE_CHECKING:",
 ]
-
-[tool.uv]
-# Home Assistant pins cryptography 50.0.1, and yalexs-ble requires 50.0.2 or later.
-override-dependencies = ["cryptography==50.0.1"]
 
 [tool.ruff]
 required-version = ">=0.17.1"

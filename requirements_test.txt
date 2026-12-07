@@ -1,4 +1,4 @@
-pytest-homeassistant-custom-component==0.13.375
+pytest-homeassistant==2026.12.0
 # Installs yalexs-ble's local-test-build branch at this commit from the local
 # clone, so the requirement resolves only on this machine.
 yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@f3890133c346255b6de9ff9ff686b369835f7d0d

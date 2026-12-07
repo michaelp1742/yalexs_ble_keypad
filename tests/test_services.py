@@ -11,11 +11,7 @@ from bleak.exc import BleakDBusError, BleakError
 from bleak_retry_connector import BleakNotFoundError, BleakOutOfConnectionSlotsError
 import probatio
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    MockUser,
-    async_capture_events,
-)
+from pytest_homeassistant.common import MockConfigEntry, MockUser, async_capture_events
 from yalexs_ble import Commands, NotRunningError, ResultUnknownError, YaleXSBLEError
 from yalexs_ble.const import OperationError
 from yalexs_ble.session import ResponseError

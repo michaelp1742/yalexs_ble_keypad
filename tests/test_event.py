@@ -1,7 +1,7 @@
 """Tests for the Yale Access Bluetooth Keypad PIN programming event."""
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.yalexs_ble_keypad.const import DOMAIN
 from homeassistant.components.config import device_registry as config_device_registry
