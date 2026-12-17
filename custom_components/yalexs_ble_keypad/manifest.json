@@ -9,6 +9,9 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Michaelp1742/yalexs_ble_keypad/issues",
   "loggers": ["yalexs_ble_credentials"],
-  "requirements": ["yalexs-ble-credentials", "yalexs-ble-activity-log"],
+  "requirements": [
+    "yalexs-ble-credentials @ https://github.com/michaelp1742/yalexs-ble-credentials/releases/download/v0.2.1/yalexs_ble_credentials-0.2.1-py3-none-any.whl",
+    "yalexs-ble-activity-log @ https://github.com/michaelp1742/yalexs-ble-activity-log/releases/download/v0.2.0/yalexs_ble_activity_log-0.2.0-py3-none-any.whl"
+  ],
   "version": "0.7.0"
 }

@@ -238,14 +238,12 @@ integration's page. A set whose schedule frame failed logs no such line.
 - Home Assistant 2026.11.0 or later. The yalexs-ble with `lease_lock()` requires cryptography 50.0.2 or later, and
   Home Assistant 2026.10 pins cryptography 50.0.1.
 - The Yale Access Bluetooth integration, set up for the lock.
-- `yalexs-ble-credentials` 0.2.0 or later, and the yalexs-ble it needs, one with `PushLock.lease_lock()`.
-  `yalexs-ble-credentials` is not on PyPI, so it is installed by hand first, in the Python environment that Home
-  Assistant runs in, and Home Assistant then takes the installed version. With a yalexs-ble that lacks a name this
-  integration or `yalexs-ble-credentials` imports from it, such as `NotRunningError` or `LeasedLock`, Home Assistant
-  cannot load this integration and logs an `ImportError`.
-- `yalexs-ble-activity-log`, for the names of PINs in Yale Access Bluetooth Activity's events. `yalexs-ble-activity-log`
-  is not on PyPI, so it is installed by hand first, in the Python environment that Home Assistant runs in, and Home
-  Assistant then takes the installed version.
+- `yalexs-ble-credentials` 0.2.1, which this integration installs from the wheel of its pre-release `v0.2.1`, and the
+  yalexs-ble it needs, one with `PushLock.lease_lock()`. With a yalexs-ble that lacks a name this integration or
+  `yalexs-ble-credentials` imports from it, such as `NotRunningError` or `LeasedLock`, Home Assistant cannot load this
+  integration and logs an `ImportError`.
+- `yalexs-ble-activity-log` 0.2.0, for the names of PINs in Yale Access Bluetooth Activity's events. This integration
+  installs it from the wheel of its pre-release `v0.2.0`.
 - For **Per-user schedule frame**, `supportsSchedulePerUser` true in the lock's cloud record, which needs the two items
   below. Without it a set sends no schedule frame, and nothing says so.
 - For every check that reads the lock's cloud record, the Yale Home integration, set up for the account that holds the
@@ -277,6 +275,12 @@ With [HACS](https://hacs.xyz/):
 
 Without HACS, copy `custom_components/yalexs_ble_keypad` into the `custom_components` folder of your Home Assistant
 configuration, then restart Home Assistant.
+
+Both ways need yalexs-ble build 4, installed in the Python environment that Home Assistant runs in from
+`https://github.com/michaelp1742/yalexs-ble/releases/download/test-build-20261216-b4/yalexs_ble-10.0.0%2Bbuild4.g72cbedee-py3-none-any.whl`.
+Build 4 stays installed across restarts with [ha-yalexs-ble](https://github.com/Yale-Libs/ha-yalexs-ble), Yale Access
+Bluetooth as a custom integration whose requirement admits build 4, or by the last item of
+[Requirements](#requirements).
 
 ## Setup
 
