@@ -378,5 +378,5 @@ uv pip install -r requirements_test.txt
 .venv/bin/pre-commit run --all-files
 ```
 
-`requirements_test.txt` installs yalexs-ble, yalexs-ble-credentials, yalexs-ble-activity-log, and yalexs from local
-clones at fixed commits, so it resolves only on a machine that has those clones.
+`requirements_test.txt` installs yalexs from a local clone at a fixed commit, so it resolves only on a machine that has
+that clone.

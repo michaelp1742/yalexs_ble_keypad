@@ -1,13 +1,13 @@
 pytest-homeassistant==2026.12.0
-# Installs yalexs-ble's local-test-build branch at this commit from the local
-# clone, so the requirement resolves only on this machine.
-yalexs-ble @ git+file:///home/michael/projects/home-assistant/yalexs-ble@00476a8dd3bcf0c694c3d435b50006df37974880
-# Installs yalexs-ble-credentials' main branch at this commit from the local
-# clone, so the requirement resolves only on this machine.
-yalexs-ble-credentials @ git+file:///home/michael/projects/home-assistant/yalexs-ble-credentials@b0a73ae01a403a27f3a26ef5004cbcb67c293635
-# Installs yalexs-ble-activity-log's main branch at this commit from the local
-# clone, so the requirement resolves only on this machine.
-yalexs-ble-activity-log @ git+file:///home/michael/projects/home-assistant/yalexs-ble-activity-log@758cc8cce51c4abb339fb5d16fb1fb39e266ade5
+# Installs the wheel of yalexs-ble's pre-release test-build-20261216-b4, build 4,
+# built from commit 72cbedee.
+yalexs-ble @ https://github.com/michaelp1742/yalexs-ble/releases/download/test-build-20261216-b4/yalexs_ble-10.0.0%2Bbuild4.g72cbedee-py3-none-any.whl
+# Installs the wheel of yalexs-ble-credentials' pre-release v0.2.1, built from
+# commit 880f6c4.
+yalexs-ble-credentials @ https://github.com/michaelp1742/yalexs-ble-credentials/releases/download/v0.2.1/yalexs_ble_credentials-0.2.1-py3-none-any.whl
+# Installs the wheel of yalexs-ble-activity-log's pre-release v0.2.0, built from
+# commit 55045a5.
+yalexs-ble-activity-log @ https://github.com/michaelp1742/yalexs-ble-activity-log/releases/download/v0.2.0/yalexs_ble_activity_log-0.2.0-py3-none-any.whl
 # Installs the bridgeless yalexs release-candidate branch at this commit from the
 # local worktree, so the requirement resolves only on this machine.
 yalexs @ git+file:///home/michael/projects/home-assistant/yale-libs/yalexs-bridgeless@2931b5744ca513b5ac188e6ef656e296688300fc
